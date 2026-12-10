@@ -90,9 +90,13 @@ function tx<T>(
   return new Promise((resolve, reject) => {
     const transaction = db.transaction(store, mode);
     const request = run(transaction.objectStore(store));
-    request.onsuccess = () => resolve(request.result);
+    // Se resuelve al completarse la transacción, no la petición: una escritura
+    // puede «tener éxito» y abortarse después por falta de espacio, y entonces
+    // se diría «cargado» de algo que no se guardó.
+    transaction.oncomplete = () => resolve(request.result);
     request.onerror = () => reject(request.error);
-    transaction.onabort = () => reject(transaction.error);
+    transaction.onerror = () => reject(transaction.error);
+    transaction.onabort = () => reject(transaction.error ?? new Error('Transacción abortada'));
   });
 }
 

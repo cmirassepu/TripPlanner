@@ -25,6 +25,13 @@ import { ICONS, categoryIcon, legIcon } from './icons.ts';
 
 const MAPS_ON = false;
 
+/**
+ * La prueba de almacenamiento de §8.4 (escribir 150 MB) ya dio su respuesta.
+ * Se esconde: un toque por error gasta 150 MB de cuota junto a los datos del
+ * viaje. Si ya hay un archivo de prueba escrito, el panel sale para poder borrarlo.
+ */
+const SPIKE_ON = false;
+
 /** Lo pone el paso de construcción (commit y fecha); en los tests no existe. */
 declare const __APP_VERSION__: string | undefined;
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
@@ -876,10 +883,9 @@ export function hotelScreen(state: AppState): string {
         .join('')}</div>`
     : '';
   const phone = place?.contact?.phone;
-  const maps = place ? mapsUrl(place) : null;
   const buttons = [
-    maps ? `<a class="btn ghost" href="${esc(maps)}" target="_blank" rel="noopener">${ICONS.pin} Google Maps</a>` : '',
-    phone ? `<a class="btn ghost" href="tel:${esc(phone)}">${ICONS.phone} ${esc(phone)}</a>` : '',
+    place ? mapButtons(place) : '',
+    phone ? `<a class="btn ghost" href="tel:${esc(dial(phone))}">${ICONS.phone} ${esc(phone)}</a>` : '',
   ].join('');
   const notes = [pick(stay.notes, lang), pick(place?.deep, lang)].filter((s): s is string => !!s);
   const facts = (place?.facts ?? []).map((f) => `<li>${esc(pick(f.text, lang) ?? '')}</li>`).join('');
@@ -1073,6 +1079,9 @@ function placeDetail(
  * por nombre y zona, no por coordenadas: unas coordenadas abren un punto en el
  * mapa, no la ficha del sitio.
  */
+/** Un teléfono tal como lo quiere `tel:`: el + y las cifras, sin espacios ni paréntesis. */
+const dial = (phone: string) => phone.replace(/[^\d+]/g, '');
+
 function mapsUrl(place: Place): string | null {
   // Un hueco genérico («comer por aquí») no es un sitio que buscar.
   if (!place.links?.maps && !place.coords && !place.address) return null;
@@ -1086,6 +1095,27 @@ function mapsUrl(place: Place): string | null {
 }
 
 /**
+ * El mismo sitio como punto en el mapa, por coordenadas. Es lo que funciona
+ * sin red: con la zona descargada en Google Maps, un punto se abre igual,
+ * mientras que la búsqueda por nombre de `mapsUrl` no encuentra nada. A cambio
+ * no enseña la ficha del sitio, y por eso se ofrecen los dos.
+ */
+function pinUrl(place: Place): string | null {
+  if (!place.coords) return null;
+  const [lat, lon] = place.coords;
+  return `https://www.google.com/maps/search/?api=1&query=${lat},${lon}`;
+}
+
+/** Los dos botones de mapa: la ficha (con red) y el punto (sin ella). */
+function mapButtons(place: Place): string {
+  const btn = (url: string | null, text: string) =>
+    url && /^https:\/\//.test(url)
+      ? `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${ICONS.pin} ${text}</a>`
+      : '';
+  return btn(mapsUrl(place), 'Google Maps') + btn(pinUrl(place), 'Pin (offline)');
+}
+
+/**
  * Los enlaces de fuera: mapa, Wikipedia y web oficial. Todos necesitan red; el
  * artículo de Wikipedia se puede guardar en su app para leerlo sin conexión.
  */
@@ -1093,11 +1123,10 @@ function placeLinks(place: Place, lang: string): string {
   const https = (u: string | null | undefined): u is string => !!u && /^https:\/\//.test(u);
   const btn = (url: string, icon: string, text: string) =>
     `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${icon} ${text}</a>`;
-  const maps = mapsUrl(place);
   const wiki = pick(place.links?.wikipedia, lang);
   const site = place.links?.official ?? place.contact?.url;
   const buttons = [
-    https(maps) ? btn(maps, ICONS.pin, 'Google Maps') : '',
+    mapButtons(place),
     https(wiki) ? btn(wiki, ICONS.ext, 'Wikipedia') : '',
     https(site) ? btn(site, ICONS.ext, 'Website') : '',
   ].join('');
@@ -1132,7 +1161,7 @@ function placeFacts(place: Place, day: Day, lang: string): string {
   if (place.address) rows.push(`<dt>Address</dt><dd>${esc(place.address)}</dd>`);
   if (place.addressLocal) rows.push(`<dt></dt><dd>${esc(place.addressLocal)}</dd>`);
   const phone = place.contact?.phone;
-  if (phone) rows.push(`<dt>Phone</dt><dd><a href="tel:${esc(phone)}">${esc(phone)}</a></dd>`);
+  if (phone) rows.push(`<dt>Phone</dt><dd><a href="tel:${esc(dial(phone))}">${esc(phone)}</a></dd>`);
 
   if (!rows.length && !costNote) return '';
   return `<dl class="facts">${rows.join('')}${costNote ? `<dt></dt><dd class="meta">${esc(costNote)}</dd>` : ''}</dl>`;
@@ -1180,7 +1209,10 @@ export function settingsScreen(state: AppState, spike: SpikeView): string {
     ${s.persisted ? '' : '<button class="btn" data-act="persist">Ask for persistent storage</button>'}
   </div>
 
-  <div class="panel">
+  ${
+    !SPIKE_ON && !spike.info.exists
+      ? ''
+      : `<div class="panel">
     <h3>Map storage test</h3>
     <p class="meta">Writes 150 MB, then checks it is still there and can be read in pieces. This decides whether offline maps are possible.</p>
     <dl>
@@ -1195,7 +1227,8 @@ export function settingsScreen(state: AppState, spike: SpikeView): string {
            <button class="btn ghost" data-act="spike-verify">Check reading</button>
            ${spike.info.exists ? '<button class="btn ghost" data-act="spike-delete">Delete</button>' : ''}</div>`
     }
-  </div>
+  </div>`
+  }
 
   <div class="panel">
     <h3>Simulated clock</h3>

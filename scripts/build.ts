@@ -72,7 +72,7 @@ const stamp = createHash('sha256')
 
 writeFileSync(
   `${web}sw.js`,
-  readFileSync(fileURLToPath(new URL('src/sw/sw.js', root)), 'utf8').replace('__BUILD__', stamp),
+  readFileSync(fileURLToPath(new URL('src/sw/sw.js', root)), 'utf8').replaceAll('__BUILD__', stamp),
   'utf8',
 );
 

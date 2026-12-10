@@ -7,7 +7,7 @@
  * es la posición del scroll, porque `innerHTML` la pierde.
  */
 
-import { openDb, savePlan, loadPlan, allPlans, saveJournal, loadJournal, type StoredPlan } from '../store/db.ts';
+import { openDb, savePlan, allPlans, saveJournal, loadJournal } from '../store/db.ts';
 import { storageStatus, requestPersistence } from '../store/install.ts';
 import { emptyJournal } from '../journal/types.ts';
 import {
@@ -45,6 +45,27 @@ let spike: SpikeView = { info: { exists: false, bytes: 0, modified: null }, rang
 /* ── Arranque ────────────────────────────────────────────────────────── */
 
 async function boot(): Promise<void> {
+  try {
+    await start();
+  } catch (error) {
+    fatal(error);
+  }
+}
+
+/**
+ * Si los datos no se pueden abrir, se dice y se ofrece recargar. Sin esto la
+ * pantalla se quedaba en «Loading…» para siempre, que en el viaje es lo mismo
+ * que no tener app y además no explica nada.
+ */
+function fatal(error: unknown): void {
+  console.error(error);
+  const root = document.getElementById('app')!;
+  root.innerHTML = `<p class="empty">The app could not open its saved data.<br>Close it completely and open it again, or tap Reload.</p>
+    <div class="btns" style="justify-content:center"><button class="btn" id="reload">Reload</button></div>`;
+  document.getElementById('reload')?.addEventListener('click', () => location.reload());
+}
+
+async function start(): Promise<void> {
   db = await openDb();
 
   state = {
@@ -68,8 +89,9 @@ async function boot(): Promise<void> {
 
   // Sin datos no hay nada que enseñar, y la primera vez que se abre esto es en
   // el sofá, no en el aeropuerto: se siembra el viaje de prueba.
-  const plans = await allPlans(db);
-  if (plans.length === 0) await seed();
+  state.plans = await allPlans(db);
+  plansStale = false;
+  if (state.plans.length === 0) await seed();
 
   spike.startedAt = localStorage.getItem(SPIKE_KEY);
   spike.info = await probeInfo().catch(() => spike.info);
@@ -84,8 +106,16 @@ async function boot(): Promise<void> {
   document.addEventListener('change', onChange);
   document.addEventListener('touchstart', onTouchStart, { passive: true });
   document.addEventListener('touchend', onTouchEnd, { passive: true });
+  document.addEventListener('touchcancel', () => (touching = false), { passive: true });
 
   await navigate();
+
+  // El «ahora» sale del reloj, y el reloj avanza sin que nadie toque nada:
+  // se repinta cada medio minuto y al volver a la app desde otra o desde el
+  // bolsillo, que es cuando iOS la reanuda tal como estaba hace una hora.
+  setInterval(tick, 30_000);
+  document.addEventListener('visibilitychange', tick);
+  addEventListener('pageshow', tick);
 
   // Después de `navigate`, que es quien llena `state.plans`: la decisión de
   // §12.2 depende de si hoy cae dentro de un viaje.
@@ -158,6 +188,7 @@ async function seed(): Promise<void> {
   const response = await fetch('./data/sevilla-test.trip.json');
   const file: TripFile = await response.json();
   await savePlan(db, file.tripId, file.payload, file.version);
+  plansStale = true;
   if (!(await loadJournal(db, file.tripId))) {
     await saveJournal(db, emptyJournal(file.tripId));
   }
@@ -185,7 +216,35 @@ const trail: string[] = [];
 /** La próxima navegación sustituye la pantalla actual en vez de apilarla. */
 let replacing = false;
 
+/**
+ * Los viajes guardados se leen de IndexedDB una vez y se quedan en memoria;
+ * sólo se vuelven a leer cuando se guarda algo. Antes se leían en cada toque:
+ * con un viaje de 18 MB eso es mucha memoria removida para nada, y además cada
+ * pantalla dependía de que la base de datos respondiera en ese momento.
+ */
+let plansStale = true;
+
+/**
+ * Cambiar de pantalla no debe poder dejar la app muerta. Si la base de datos
+ * falla (iOS a veces corta la conexión tras mucho rato en segundo plano), se
+ * reabre y se reintenta una vez; si aun así falla, se dice.
+ */
 async function navigate(): Promise<void> {
+  try {
+    await show();
+  } catch {
+    try {
+      db.close();
+      db = await openDb();
+      plansStale = true;
+      await show();
+    } catch (error) {
+      fatal(error);
+    }
+  }
+}
+
+async function show(): Promise<void> {
   const changed = location.hash !== shownHash;
   if (changed) {
     if (shownHash !== null) {
@@ -201,19 +260,19 @@ async function navigate(): Promise<void> {
   shownHash = location.hash;
   state.route = parseRoute(location.hash);
   if (changed) state.mapOpen = false;
-  state.plans = await allPlans(db);
-  state.storage = await storageStatus();
+  if (plansStale) {
+    state.plans = await allPlans(db);
+    plansStale = false;
+  }
+  // Sólo las pantallas que lo enseñan: fuera de ellas no hace falta preguntar.
+  if (state.route.name === 'settings' || state.route.name === 'library') {
+    state.storage = await storageStatus();
+  }
 
   const tripId = 'tripId' in state.route ? state.route.tripId : null;
-
-  if (tripId) {
-    const stored: StoredPlan | undefined = await loadPlan(db, tripId);
-    state.plan = stored?.plan ?? null;
-    state.journal = (await loadJournal(db, tripId)) ?? emptyJournal(tripId);
-  } else {
-    state.plan = null;
-    state.journal = null;
-  }
+  state.plan = tripId ? (state.plans.find((p) => p.tripId === tripId)?.plan ?? null) : null;
+  // El registro no lo usa ninguna pantalla (la app es una guía, no un diario).
+  state.journal = null;
 
   render();
   // `render` conserva el scroll para los repintados. Al cambiar de pantalla
@@ -243,7 +302,35 @@ function forward(hash: string): void {
   scrollByHash.delete(hash);
 }
 
-function render(): void {
+/** Lo último pintado, para que el repintado del reloj no toque nada si nada cambió. */
+let lastHtml = '';
+/** Hay un dedo en la pantalla: repintar ahora se comería el toque o el gesto. */
+let touching = false;
+
+/** El repintado periódico. Ajustes queda fuera: tiene campos que perderían el foco. */
+function tick(): void {
+  if (document.visibilityState !== 'visible' || state.route.name === 'settings') return;
+  if (touching) {
+    setTimeout(tick, 1500);
+    return;
+  }
+  render(true);
+}
+
+/**
+ * El reloj simulado es para probar antes del viaje. Si se queda puesto, «hoy»
+ * y «ahora» son mentira sin que nada lo diga: mientras esté activo se avisa en
+ * todas las pantallas, con un toque para ir a quitarlo.
+ */
+function clockBanner(): string {
+  const { date, time } = state.clock;
+  if (!date && !time) return '';
+  if (state.route.name === 'settings') return '';
+  const what = [date, time].filter(Boolean).join(' ');
+  return `<a class="simclock" href="#/settings">Simulated clock: ${escapeText(what)} · not the real time · tap to change</a>`;
+}
+
+function render(onlyIfChanged = false): void {
   const root = document.getElementById('app')!;
   const scroll = window.scrollY;
 
@@ -264,7 +351,11 @@ function render(): void {
                   ? tripScreen(state)
                   : libraryScreen(state);
 
-  root.innerHTML = (state.flash ? `<div class="install">${escapeText(state.flash)}</div>` : '') + screen;
+  const html =
+    (state.flash ? `<div class="install">${escapeText(state.flash)}</div>` : '') + screen + clockBanner();
+  if (onlyIfChanged && html === lastHtml) return;
+  lastHtml = html;
+  root.innerHTML = html;
   root.querySelectorAll('details').forEach((d, i) => {
     const open = openDetails.get(detailsKey(i));
     if (open !== undefined) d.open = open;
@@ -346,12 +437,14 @@ const EDGE = 24;
 let touchStart: { x: number; y: number } | null = null;
 
 function onTouchStart(event: TouchEvent): void {
+  touching = true;
   const t = event.touches[0];
   const fromEdge = t.clientX < EDGE || t.clientX > innerWidth - EDGE;
   touchStart = event.touches.length === 1 && !fromEdge ? { x: t.clientX, y: t.clientY } : null;
 }
 
 function onTouchEnd(event: TouchEvent): void {
+  touching = event.touches.length > 0;
   const from = touchStart;
   touchStart = null;
   if (!from || !state.plan) return;
@@ -405,7 +498,7 @@ async function loadFile(picked: File): Promise<void> {
     return;
   }
 
-  const stored = typeof file.tripId === 'string' ? await loadPlan(db, file.tripId) : undefined;
+  const stored = state.plans.find((p) => p.tripId === file.tripId);
   const result = validateFile(file, { appliedVersion: stored?.version });
 
   if (!result.applicable) {
@@ -415,8 +508,18 @@ async function loadFile(picked: File): Promise<void> {
     return;
   }
 
-  await savePlan(db, file.tripId, file.payload, file.version);
-  if (!(await loadJournal(db, file.tripId))) await saveJournal(db, emptyJournal(file.tripId));
+  try {
+    await savePlan(db, file.tripId, file.payload, file.version);
+  } catch {
+    // La escritura es todo o nada: si falla, el viaje que había sigue intacto.
+    state.flash = `${picked.name}: could not be saved (storage full or not available). The trip that was loaded before is still there.`;
+    render();
+    return;
+  }
+  plansStale = true;
+  // Con el viaje dentro, se pide al navegador que no lo borre por su cuenta.
+  // Antes sólo se pedía desde un botón de Ajustes que nadie tiene por qué pulsar.
+  await requestPersistence().catch(() => false);
 
   await navigate();
   state.flash = `Loaded: ${picked.name}, version ${file.version}. ${result.warnings} warnings.`;

@@ -1,7 +1,8 @@
 /**
  * Service worker — §12.2.
  *
- *   · App shell: precache al instalar, estrategia cache-first.
+ *   · App shell: precache al instalar, estrategia cache-first. Lo cacheado no
+ *     se toca hasta la siguiente versión: una versión entra entera o no entra.
  *   · Datos: en IndexedDB, NO aquí. La caché se puede volver a descargar; el
  *     registro del usuario, no.
  *   · Actualización: se comprueba al arrancar con red, pero **nunca se activa
@@ -37,7 +38,11 @@ const SHELL = [
 self.addEventListener('install', (event) => {
   // Sin skipWaiting: la versión nueva espera a que la app diga que se puede.
   event.waitUntil(
-    caches.open(CACHE).then((cache) => cache.addAll(SHELL)),
+    // `cache: 'reload'` se salta la caché HTTP del navegador: GitHub Pages
+    // sirve con diez minutos de caducidad, y sin esto una caché nueva podría
+    // llenarse con archivos de la versión anterior. `addAll` es todo o nada:
+    // si falla una sola descarga, esta versión no se instala y sigue la vieja.
+    caches.open(CACHE).then((cache) => cache.addAll(SHELL.map((url) => new Request(url, { cache: 'reload' })))),
   );
 });
 
@@ -65,12 +70,11 @@ self.addEventListener('fetch', (event) => {
   event.respondWith(
     (async () => {
       const cached = await caches.match(request, { ignoreSearch: true });
-      if (cached) {
-        // Cache-first, y de fondo se refresca por si hay red. Si no la hay,
-        // el fallo se ignora: eso es exactamente lo que pasa en el viaje.
-        event.waitUntil(refresh(request));
-        return cached;
-      }
+      // Cache-first y nada más. Antes se refrescaba cada archivo de fondo, y
+      // con wifi de hotel eso podía dejar `app.js` nuevo con `app.css` viejo, y
+      // además se saltaba la espera de §12.2. Una versión nueva llega sólo por
+      // `install`, entera, cuando cambia este archivo.
+      if (cached) return cached;
 
       try {
         const response = await fetch(request);
@@ -91,15 +95,3 @@ self.addEventListener('fetch', (event) => {
     })(),
   );
 });
-
-async function refresh(request) {
-  try {
-    const response = await fetch(request);
-    if (response.ok) {
-      const cache = await caches.open(CACHE);
-      await cache.put(request, response);
-    }
-  } catch {
-    /* sin red: normal durante el viaje */
-  }
-}

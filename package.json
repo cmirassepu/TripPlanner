@@ -14,7 +14,10 @@
     "build": "node scripts/build.ts",
     "serve": "node scripts/serve.ts",
     "check": "node scripts/check.ts",
-    "overview": "node scripts/overview.ts"
+    "overview": "node scripts/overview.ts",
+    "print": "node scripts/print.ts",
+    "guide": "node scripts/guide.ts",
+    "ebook": "node scripts/ebook.ts"
   },
   "devDependencies": {
     "@types/node": "^26.1.2",

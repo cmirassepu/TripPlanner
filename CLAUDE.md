@@ -71,6 +71,10 @@ npm test           # all tests (Node runs the TypeScript directly)
 npm run typecheck
 npm run build      # writes web/app.js, app.css, sw.js and icons
 npm run sevilla    # full pass over the Sevilla sample trip
+npm run check -- <file>             # validate a trip file and print the full report
+npm run print -- <trip> <out.html>  # the printable copy: bookings, hotels and every day
+npm run guide -- <trip> <out.html>  # the illustrated guide for a tablet (then Chrome prints it to PDF)
+npm run ebook -- <trip> <out.epub>  # the reading book for an e-reader (Mac only: uses sips)
 ```
 
 Preview with the `guia-viaje` configuration in `.claude/launch.json` (port 5173),

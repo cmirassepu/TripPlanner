@@ -165,6 +165,11 @@ export function placeArticle(place: Place, o: PlaceOptions): string {
     ${deep ? `<p class="deep">${esc(deep)}</p>` : ''}
     ${line ? `<p class="practical">${esc(line)}</p>` : ''}
     ${facts.length ? `<ul class="facts">${facts.map((f) => `<li>${esc(f)}</li>`).join('')}</ul>` : ''}
+    ${
+      o.practical && place.tips?.length
+        ? `<ul class="facts tips">${place.tips.map((t) => `<li>${esc(pick(t, o.lang) ?? '')}</li>`).join('')}</ul>`
+        : ''
+    }
     ${story ? `<div class="story">${demote(storyHtml(story))}</div>` : ''}
     ${rest.map((p) => figure(p, o.lang, o.src)).join('')}
   </article>`;

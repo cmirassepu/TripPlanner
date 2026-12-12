@@ -39,6 +39,17 @@ Do not reopen these unless the user does.
 - **Bookings are data, not sentences.** Flights, activities and transfers go in
   `bookings` with their reference in a field; hotels stay in `stays`. Do not repeat
   booking details as notes on a stop.
+- **Directions are data on the leg, shown at both ends.** `Waypoint.getThere`
+  (summary, steps, alternatives) says how to reach a stop from the previous one. The
+  stop page shows it as "Getting here", the previous stop shows the same text as
+  "Getting to your next stop", and the hotel page lists every leg in and out of that
+  stay. Public or shared transport first when it is sensible; taxi as an alternative.
+- **Tips belong to the place.** `Place.tips` is a short list of practical advice
+  (tickets, scams, what to carry). Day-specific reminders stay as notes on the stop.
+- **Audio is loaded apart from the trip.** `payload.audio` lists the audio-guide
+  chapters (file name, title, day, place); the audio files themselves are picked in
+  Settings › Audio guide and kept in IndexedDB. They never go in the repo or the
+  trip file. The player lives outside `#app` so a repaint does not cut the sound.
 - **On flight days the departure time leads.** The flight is a `departure` anchor at
   its departure time; the check-in cutoff is a note.
 - **English only**, for the app's labels and for trip content. Validator messages,
@@ -75,6 +86,8 @@ npm run check -- <file>             # validate a trip file and print the full re
 npm run print -- <trip> <out.html>  # the printable copy: bookings, hotels and every day
 npm run guide -- <trip> <out.html>  # the illustrated guide for a tablet (then Chrome prints it to PDF)
 npm run ebook -- <trip> <out.epub>  # the reading book for an e-reader (Mac only: uses sips)
+npm run audiobook -- <folder> <out.epub> "<title>"  # audio guide scripts (one .txt per chapter) as an EPUB
+npm run audio -- <scripts> <audios> <trip> <out>  # names the spoken chapters for the app and writes payload.audio
 ```
 
 Preview with the `guia-viaje` configuration in `.claude/launch.json` (port 5173),

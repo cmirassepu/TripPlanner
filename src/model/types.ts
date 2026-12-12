@@ -93,6 +93,12 @@ export interface Place {
   amenities?: string[];
   dog?: DogPolicy | null;
   facts?: Fact[];
+  /**
+   * Consejos prácticos del sitio, uno por elemento: cómo comprar la entrada,
+   * por dónde se entra, qué llevar, qué timo evitar. Son del sitio, no del
+   * día: salen igual en cualquier parada que lo visite.
+   */
+  tips?: Localized[];
   deep?: Localized | null;
   /**
    * Texto largo para leer con calma: qué es, su historia, por qué merece la
@@ -138,6 +144,34 @@ export interface Note {
   text: Localized;
 }
 
+/**
+ * Cómo llegar a una parada desde la anterior. Va en datos y no en una nota
+ * para poder enseñarlo dos veces sin escribirlo dos veces: en la parada de
+ * llegada («Getting here») y en la de salida («Getting to your next stop»).
+ */
+export interface Directions {
+  /** Una línea: medio, tiempo y coste. «Airport Rail Link + subway · about 70 min · THB 95 each». */
+  summary: Localized;
+  /** Los pasos en orden, cada uno una pista concreta: planta, cartel, andén, salida. */
+  steps: Localized[];
+  /** Otras formas de hacer el mismo trayecto, una línea cada una. */
+  alternatives?: Localized[];
+}
+
+/**
+ * Un capítulo de la audioguía. El audio no va en el archivo de viaje (son
+ * cientos de megas): se carga aparte en la app y se casa por `file`, el
+ * nombre del archivo. `day` lo lista en ese día; `place`, además, en la
+ * página de ese sitio.
+ */
+export interface AudioTrack {
+  file: string;
+  title: string;
+  minutes?: number | null;
+  day?: string | null;
+  place?: string | null;
+}
+
 export interface Waypoint {
   id: string;
   /** Referencia a `places`. Rota => E102. */
@@ -158,6 +192,8 @@ export interface Waypoint {
    * fijo: «comer por aquí» apunta a un sitio genérico y ofrece estos.
    */
   choices?: string[];
+  /** Cómo llegar hasta aquí desde la parada anterior del día. */
+  getThere?: Directions | null;
 }
 
 /**
@@ -232,6 +268,8 @@ export interface TripPayload {
   bookings?: Booking[];
   places: Record<string, Place>;
   days: Day[];
+  /** Los capítulos de la audioguía, en el orden en que se escuchan. */
+  audio?: AudioTrack[];
   /** Foto de portada del viaje. Si falta, se usa la del primer sitio con foto. */
   cover?: Photo | null;
   /** El contorno del país para el mapa del viaje. Lo escribe `scripts/maps/trip-map.ts`. */

@@ -441,6 +441,15 @@ function dayRow(plan: TripPayload, day: Day, lang: string, ideas: Idea[]): strin
       return `<li><details class="stop"><summary>${head}</summary><div class="stop-body">
         ${timing.length ? `<p class="timing">${esc(timing.join(' · '))}</p>` : ''}
         ${notes ? `<ul class="notes">${notes}</ul>` : ''}
+        ${
+          w.getThere
+            ? `<div class="route"><p class="lbl">Getting here · ${esc(pick(w.getThere.summary, lang) ?? '')}</p><ol>${(w.getThere.steps ?? [])
+                .map((st) => `<li>${esc(pick(st, lang) ?? '')}</li>`)
+                .join('')}</ol>${(w.getThere.alternatives ?? [])
+                .map((a) => `<p class="alt">Or: ${esc(pick(a, lang) ?? '')}</p>`)
+                .join('')}</div>`
+            : ''
+        }
         ${noteSlot(w.id, `${dayLabel} · ${formatClock(arrive)} ${place?.name ?? w.place}`)}
         ${place ? placeBody(plan, place, lang) : ''}
         ${options ? `<div class="options"><p class="lbl">Options</p>${options}</div>` : ''}
@@ -604,6 +613,11 @@ function placeBody(plan: TripPayload, p: Place, lang: string): string {
   return `<div class="pbody">
     ${deep ? `<p class="deep">${esc(deep)}</p>` : ''}
     ${facts ? `<ul class="facts">${facts}</ul>` : ''}
+    ${
+      p.tips?.length
+        ? `<div class="tips"><p class="lbl">Tips and tricks</p><ul>${p.tips.map((t) => `<li>${esc(pick(t, lang) ?? '')}</li>`).join('')}</ul></div>`
+        : ''
+    }
     <p class="links">${links.join('')}${
       p.links?.guide ? `<span class="guide">Rough Guide: ${esc(p.links.guide)}</span>` : ''
     }${flags.join('')}</p>
@@ -1026,6 +1040,10 @@ summary{cursor:pointer}
 .timing{margin:0;font-size:.85rem;color:var(--muted)}
 .notes,.facts{margin:0;padding-left:18px;font-size:.88rem;display:grid;gap:2px}
 .notes .warn{color:var(--warn);font-weight:600}
+.route,.tips{font-size:.88rem;margin:6px 0;padding:8px 10px;border:1px solid var(--line);border-radius:8px}
+.route ol,.tips ul{margin:4px 0 0;padding-left:20px;display:grid;gap:2px}
+.route .alt{margin:4px 0 0;color:var(--muted)}
+.route .lbl,.tips .lbl{margin:0;font-weight:700}
 .facts{color:var(--muted)}
 .facts .unv{font-style:italic}
 .pbody{display:grid;gap:6px}

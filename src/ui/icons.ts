@@ -23,6 +23,11 @@ export const ICONS = {
   back: wrap('<path d="M15 6l-6 6 6 6"/>', ' stroke-width="2.4"'),
   ext: wrap('<path d="M14 4h6v6M20 4l-9 9"/><path d="M19 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1h5"/>'),
   phone: wrap('<path d="M5 4h4l2 5-2.5 1.5a11 11 0 0 0 5 5L15 13l5 2v4a2 2 0 0 1-2 2A16 16 0 0 1 3 6a2 2 0 0 1 2-2z"/>'),
+  play: wrap('<path d="M7 4l13 8-13 8z" fill="currentColor"/>'),
+  pause: wrap('<path d="M7 4v16M17 4v16"/>', ' stroke-width="3.2"'),
+  next: wrap('<path d="M5 4l10 8-10 8z" fill="currentColor"/><path d="M19 4v16"/>'),
+  sound: wrap('<path d="M4 14v-1a8 8 0 0 1 16 0v1"/><rect x="2.5" y="14" width="4.5" height="7" rx="1.5"/><rect x="17" y="14" width="4.5" height="7" rx="1.5"/>'),
+  close: wrap('<path d="M6 6l12 12M18 6L6 18"/>'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

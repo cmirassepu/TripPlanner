@@ -179,6 +179,15 @@ function stopRow(
     .map((id) => plan.places[id])
     .filter((p): p is Place => !!p)
     .map((p) => p.name);
+  // Cómo llegar: en papel va entero, porque es justo lo que se mira sin batería.
+  const how = w.getThere ?? null;
+  const steps = (how?.steps ?? []).map((st) => pick(st, lang)).filter((t): t is string => !!t);
+  const alts = (how?.alternatives ?? []).map((a) => pick(a, lang)).filter((t): t is string => !!t);
+  const route = how
+    ? `<div class="route"><strong>Getting here: ${esc(pick(how.summary, lang) ?? '')}</strong>${
+        steps.length ? `<ol>${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''
+      }${alts.map((t) => `<div class="note">Or: ${esc(t)}</div>`).join('')}</div>`
+    : '';
   const small = [travel && `→ ${travel}`, anchor, hours, cost].filter(Boolean).join(' · ');
 
   return `<tr>
@@ -188,6 +197,7 @@ function stopRow(
       ${small ? `<div class="meta">${esc(small)}</div>` : ''}
       ${notes.map((n) => `<div class="${n.type === 'warn' ? 'warn' : 'note'}">${n.type === 'warn' ? '! ' : ''}${esc(n.text)}</div>`).join('')}
       ${choices.length ? `<div class="note">Options: ${esc(choices.join(' · '))}</div>` : ''}
+      ${route}
     </td>
   </tr>`;
 }
@@ -273,4 +283,6 @@ p{margin:2pt 0}
 .time{white-space:nowrap;width:1%;padding-right:8pt!important;font-weight:700;font-variant-numeric:tabular-nums}
 .note{font-size:8.5pt}
 .warn{font-size:8.5pt;font-weight:700}
+.route{font-size:8.5pt;margin-top:2pt;padding-left:6pt;border-left:1.5pt solid #bbb}
+.route ol{margin:1pt 0 0;padding-left:13pt}
 `;

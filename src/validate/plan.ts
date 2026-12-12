@@ -21,6 +21,7 @@ export function validatePlan(plan: TripPayload): Issue[] {
     validateDay(plan, day, issues);
   }
   validatePlaces(plan, issues);
+  validateAudio(plan, issues);
 
   return issues;
 }
@@ -43,6 +44,14 @@ function validateDay(plan: TripPayload, day: Day, issues: Issue[]): void {
     if (!place) {
       issues.push(issue('E102', `${path}.place`, `el sitio "${w.place}" no existe en places`));
       continue;
+    }
+
+    // ── Cómo llegar ──
+    if (w.getThere) {
+      checkLocalized(plan, w.getThere.summary, `${path}.getThere.summary`, issues);
+      if (!Array.isArray(w.getThere.steps) || !pickAny(w.getThere.summary)) {
+        issues.push(issue('E100', `${path}.getThere`, `hacen falta summary y steps`));
+      }
     }
 
     // ── Horarios ──
@@ -176,6 +185,26 @@ function validatePlaces(plan: TripPayload, issues: Issue[]): void {
     checkLocalized(plan, place.story, `places.${id}.story`, issues);
   }
 }
+
+/** Un capítulo de audio que apunta a un día o a un sitio que no existe no saldría en ninguna pantalla. */
+function validateAudio(plan: TripPayload, issues: Issue[]): void {
+  const files = new Set<string>();
+  (plan.audio ?? []).forEach((track, i) => {
+    const path = `audio[${i}]`;
+    if (!track.file || !track.title) issues.push(issue('E100', path, `hacen falta file y title`));
+    if (files.has(track.file)) issues.push(issue('E104', `${path}.file`, `"${track.file}" está repetido`));
+    files.add(track.file);
+    if (track.day && !plan.days.some((d) => d.id === track.day)) {
+      issues.push(issue('E103', `${path}.day`, `el día "${track.day}" no existe`));
+    }
+    if (track.place && !plan.places[track.place]) {
+      issues.push(issue('E102', `${path}.place`, `el sitio "${track.place}" no existe en places`));
+    }
+  });
+}
+
+const pickAny = (value: Localized | null | undefined): boolean =>
+  !!value && Object.values(value).some((v) => typeof v === 'string' && v.trim().length > 0);
 
 /**
  * Falta traducción sólo si el campo dice algo en algún idioma. Un `deep` con

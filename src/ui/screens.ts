@@ -9,7 +9,7 @@
  * hotel, con la dirección en el idioma local para enseñarla al taxista.
  */
 
-import type { TripPayload, Day, Place, Stay, Booking, Note, Photo, Coords, MapBounds } from '../model/types.ts';
+import type { TripPayload, Day, Place, Stay, Booking, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized } from '../model/types.ts';
 import type { AppState } from './state.ts';
 import { routeHash, today, nowMinutes, neighbours, type Route, type DayTab, type NearbyFilter } from './state.ts';
 import { computeSchedule, type Schedule } from '../core/schedule.ts';
@@ -511,7 +511,18 @@ function timelineBody(state: AppState, plan: TripPayload, tripId: string, day: D
   return `${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
     ${dayMapFigure(state, plan, day)}
     ${deadlinePanel(plan, day, schedule, now)}
+    ${dayAudio(state, plan, day)}
     ${rows.length ? `<ul class="tl">${rows.join('')}</ul>` : '<p class="empty">Nothing planned yet.</p>'}`;
+}
+
+/** La audioguía del día, plegada: en la línea de tiempo sólo ocupa una línea hasta que se abre. */
+function dayAudio(state: AppState, plan: TripPayload, day: Day): string {
+  const tracks = audioOfDay(plan, day.id);
+  if (!tracks.length) return '';
+  const minutes = tracks.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
+  return `<details class="fold"><summary>${ICONS.sound} Audio guide · ${tracks.length} chapter${tracks.length === 1 ? '' : 's'}${
+    minutes ? ` · ${minutes} min` : ''
+  }</summary>${audioList(state, tracks, "Today's chapters")}</details>`;
 }
 
 const nowLine = (now: number) => `<li class="nowline">Now · ${esc(formatClock(now))}</li>`;
@@ -568,7 +579,10 @@ function stopRow(plan: TripPayload, tripId: string, day: Day, stop: Stop, now: n
       w.duration >= 15 ? `<small>until ${esc(formatClock(stop.leave))}</small>` : ''
     }</div>
     <div class="ic">${icon}</div>
-    <div class="body"><a class="name" href="${esc(href)}">${esc(place?.name ?? w.place)}</a>
+    <div class="body"><a class="name" href="${esc(href)}"><span>${esc(place?.name ?? w.place)}</span>${
+      (plan.audio ?? []).some((t) => t.place === w.place && t.day === day.id) ? `<span class="has-audio">${ICONS.sound}</span>` : ''
+    }</a>
+      ${w.getThere ? `<p class="how">${esc((pick(w.getThere.summary, lang) ?? '').split(' · ')[0])}</p>` : ''}
       ${dead ? `<p class="dead">${esc(dead)}</p>` : ''}
       ${closed ? `<p class="note warn">${closed}</p>` : ''}
       ${note ? `<p class="note ${note.type === 'warn' ? 'warn' : ''}">${esc(pick(note.text, lang) ?? '')}</p>` : ''}
@@ -857,6 +871,101 @@ export function bookingsScreen(state: AppState): string {
 
 /* ── Hotel ───────────────────────────────────────────────────────────── */
 
+/* ── Cómo llegar, consejos y audioguía ───────────────────────────────── */
+
+/**
+ * Un trayecto: la línea de resumen (medio, tiempo, coste), los pasos
+ * numerados y, plegadas, las otras formas de hacerlo. La misma ficha sale en
+ * la parada de llegada y en la de salida; sólo cambia el título.
+ */
+function directionsPanel(title: string, d: Directions | null | undefined, lang: string, folded?: 'open' | 'closed'): string {
+  if (!d) return '';
+  const summary = pick(d.summary, lang);
+  const steps = (d.steps ?? []).map((st) => pick(st, lang)).filter((t): t is string => !!t);
+  const alts = (d.alternatives ?? []).map((a) => pick(a, lang)).filter((t): t is string => !!t);
+  if (!summary && !steps.length) return '';
+  const body = `${steps.length ? `<ol>${steps.map((t) => `<li>${esc(t)}</li>`).join('')}</ol>` : ''}
+    ${alts.length ? `<details class="alts"><summary>Other ways · ${alts.length}</summary><ul>${alts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}`;
+  // Plegado (la página del hotel, que junta varios trayectos): el título y el resumen hacen de pestaña.
+  if (folded) {
+    return `<details class="panel route"${folded === 'open' ? ' open' : ''}><summary><span class="eyebrow a">${esc(title)}</span>${
+      summary ? `<span class="sum">${esc(summary)}</span>` : ''
+    }</summary>${body}</details>`;
+  }
+  return `<div class="panel route"><p class="eyebrow a">${esc(title)}</p>
+    ${summary ? `<p class="sum">${esc(summary)}</p>` : ''}
+    ${body}
+  </div>`;
+}
+
+function tipsPanel(tips: Localized[] | undefined, lang: string): string {
+  const items = (tips ?? []).map((t) => pick(t, lang)).filter((t): t is string => !!t);
+  if (!items.length) return '';
+  return `<div class="panel tips"><p class="eyebrow a">Tips and tricks</p><ul>${items
+    .map((t) => `<li>${esc(t)}</li>`)
+    .join('')}</ul></div>`;
+}
+
+/**
+ * Los capítulos de la audioguía como botones de reproducir. Un capítulo cuyo
+ * archivo no está en el teléfono se ve apagado, y al pie se dice dónde se
+ * cargan: el audio va aparte del archivo de viaje.
+ */
+function audioList(state: AppState, tracks: AudioTrack[], heading: string): string {
+  if (!tracks.length) return '';
+  const rows = tracks
+    .map((t) => {
+      const have = state.audioFiles.has(t.file);
+      const on = state.audioNow === t.file;
+      return `<li><button class="track${on ? ' on' : ''}" data-act="play" data-file="${esc(t.file)}"${have ? '' : ' disabled'}>
+        <span class="pl">${on ? ICONS.sound : ICONS.play}</span><span class="tt">${esc(t.title)}</span>
+        <span class="mn">${have ? (t.minutes ? `${t.minutes} min` : '') : 'not loaded'}</span></button></li>`;
+    })
+    .join('');
+  const missing = tracks.some((t) => !state.audioFiles.has(t.file));
+  return `<div class="panel audio"><p class="eyebrow a">${ICONS.sound} ${esc(heading)}</p><ul>${rows}</ul>${
+    missing ? `<p class="meta">Some audio is not on this phone yet: load it in <a href="#/settings">Settings › Audio guide</a>.</p>` : ''
+  }</div>`;
+}
+
+/**
+ * Los trayectos de una estancia: cada llegada al hotel y cada salida de él que
+ * tenga indicaciones, en orden. La página del hotel no es de un día concreto,
+ * así que los junta todos, plegados; se abre el de hoy o, si no, el primero.
+ */
+function stayRoutes(plan: TripPayload, stay: Stay, todayIso: string, lang: string): string {
+  if (!stay.place) return '';
+  const found: { date: string; title: string; d: Directions }[] = [];
+  for (const day of plan.days) {
+    if (day.date < stay.from || day.date > stay.to) continue;
+    day.waypoints.forEach((w, i) => {
+      if (!w.getThere || i === 0) return;
+      const prev = day.waypoints[i - 1];
+      if (w.place === prev.place) return;
+      const when = shortDay(day.date);
+      if (w.place === stay.place) {
+        found.push({ date: day.date, title: `${when} · getting here from ${plan.places[prev.place]?.name ?? prev.place}`, d: w.getThere });
+      } else if (prev.place === stay.place) {
+        found.push({ date: day.date, title: `${when} · from here to ${plan.places[w.place]?.name ?? w.place}`, d: w.getThere });
+      }
+    });
+  }
+  if (!found.length) return '';
+  const open = found.findIndex((f) => f.date === todayIso);
+  return `<div class="section"><h2>Getting here and away</h2></div>${found
+    .map((f, i) => directionsPanel(f.title, f.d, lang, i === (open < 0 ? 0 : open) ? 'open' : 'closed'))
+    .join('')}`;
+}
+
+const shortDay = (iso: string): string =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' });
+
+const audioOfPlace = (plan: TripPayload, placeId: string): AudioTrack[] =>
+  (plan.audio ?? []).filter((t) => t.place === placeId);
+
+const audioOfDay = (plan: TripPayload, dayId: string): AudioTrack[] =>
+  (plan.audio ?? []).filter((t) => t.day === dayId);
+
 /**
  * La página del hotel: la foto, la dirección en el idioma local en grande
  * (es lo que se enseña al taxista), el mapa y el teléfono, y los datos de la
@@ -905,6 +1014,9 @@ export function hotelScreen(state: AppState): string {
       ${stay.confirmation ? `<dt>Confirmation</dt><dd>${esc(stay.confirmation)}</dd>` : ''}
     </dl>
     ${notes.map((n) => `<p class="lead">${esc(n)}</p>`).join('')}
+    ${place ? audioList(state, audioOfPlace(plan, place.id), 'Audio guide') : ''}
+    ${tipsPanel(place?.tips, lang)}
+    ${stayRoutes(plan, stay, todayIso, lang)}
     ${facts ? `<details class="panel"><summary>Good to know</summary><ul>${facts}</ul></details>` : ''}
     ${place ? nearbySection(plan, route.tripId, daysOfStay(plan, stay)[0] ?? plan.days[0], place) : ''}
   </div>`;
@@ -960,11 +1072,25 @@ export function stopScreen(state: AppState): string {
     .map((pl) => spot(plan, route.tripId, day, pl, pick(pl.deep, lang) ?? ''))
     .join('');
 
+  // El trayecto se enseña en sus dos extremos: aquí cómo se llega, y cómo se
+  // sigue a la parada siguiente, por si en la de salida no se miró.
+  const index = day.waypoints.findIndex((x) => x.id === w.id);
+  const prev = index > 0 ? plan.places[day.waypoints[index - 1].place] : undefined;
+  const nextW = day.waypoints[index + 1];
+  const nextPlace = nextW ? plan.places[nextW.place] : undefined;
+  const arriving = directionsPanel(`Getting here${prev ? ` · from ${prev.name}` : ''}`, w.getThere, lang);
+  const leaving = nextW
+    ? directionsPanel(`Getting to your next stop · ${nextPlace?.name ?? nextW.place}`, nextW.getThere, lang)
+    : '';
+  const audio = audioList(state, audioOfPlace(plan, w.place), 'Audio guide');
+
   return `<div class="screen place" ${areaStyle(areaColor(plan, stay?.area))}>${back}
     ${placeDetail(place, day, lang, stay?.area, {
       under: `<p class="meta">${esc(when)}${esc(travel)}</p>${anchor}${conflict}`,
       notes: w.notes ?? [],
-      after: choices ? `<div class="section options"><h2>Pick by mood</h2></div><ul class="spots">${choices}</ul>` : '',
+      after: `${audio}${arriving}${
+        choices ? `<div class="section options"><h2>Pick by mood</h2></div><ul class="spots">${choices}</ul>` : ''
+      }${tipsPanel(place.tips, lang)}${leaving}`,
     })}
     ${nearbySection(plan, route.tripId, day, place)}</div>`;
 }
@@ -986,7 +1112,11 @@ export function placeScreen(state: AppState): string {
       routeHash({ name: 'day', tripId: route.tripId, dayId: day.id, tab: 'places' }),
       'Back',
     )}<span class="eyebrow a">${esc([label(place.category), place.area].filter(Boolean).join(' · '))}</span></div>
-    ${placeDetail(place, day, plan.primaryLanguage, stay?.area, { under: '', notes: [], after: '' })}
+    ${placeDetail(place, day, plan.primaryLanguage, stay?.area, {
+      under: '',
+      notes: [],
+      after: audioList(state, audioOfPlace(plan, place.id), 'Audio guide') + tipsPanel(place.tips, plan.primaryLanguage),
+    })}
     ${nearbySection(plan, route.tripId, day, place)}</div>`;
 }
 
@@ -1183,6 +1313,26 @@ export interface SpikeView {
   busy: string | null;
 }
 
+/**
+ * La audioguía se carga aparte del viaje: son cientos de megas y no caben en
+ * el archivo. Se eligen todos los archivos de una vez en Archivos (iCloud) y
+ * se quedan guardados en el teléfono, como el viaje.
+ */
+function audioSettings(state: AppState): string {
+  const wanted = new Set(state.plans.flatMap((p) => (p.plan.audio ?? []).map((t) => t.file)));
+  const have = [...wanted].filter((f) => state.audioFiles.has(f)).length;
+  return `<div class="panel">
+    <h3>Audio guide</h3>
+    <p class="meta">${
+      wanted.size
+        ? `${have} of ${wanted.size} chapters are on this phone.`
+        : `${state.audioFiles.size} audio file${state.audioFiles.size === 1 ? '' : 's'} on this phone. The loaded trip has no audio guide.`
+    } Pick all the audio files at once; they stay on the phone and play without a connection.</p>
+    <div class="btns"><label class="btn">Load audio files<input type="file" accept="audio/*,.m4a,.mp3" multiple data-act="load-audio" hidden></label>
+    ${state.audioFiles.size ? '<button class="btn ghost" data-act="audio-clear">Remove all audio</button>' : ''}</div>
+  </div>`;
+}
+
 export function settingsScreen(state: AppState, spike: SpikeView): string {
   const s = state.storage;
   const v = verdict(spike.info, s.persisted, spike.ranges, spike.startedAt);
@@ -1249,6 +1399,8 @@ export function settingsScreen(state: AppState, spike: SpikeView): string {
   </div>`
       : ''
   }
+
+  ${audioSettings(state)}
 
   <div class="panel">
     <h3>Data</h3>

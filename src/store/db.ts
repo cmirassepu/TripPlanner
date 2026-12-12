@@ -15,7 +15,7 @@ import type { Journal } from '../journal/types.ts';
 import type { DocsPayload } from '../model/docs.ts';
 
 const DB_NAME = 'guia-viaje';
-const DB_VERSION = 1;
+const DB_VERSION = 2;
 
 /** Un almacén por tipo de dato, todos indexados por `tripId`. */
 export const STORES = {
@@ -24,6 +24,7 @@ export const STORES = {
   history: 'history',
   docs: 'docs',
   meta: 'meta',
+  audio: 'audio',
 } as const;
 
 export interface StoredPlan {
@@ -71,6 +72,10 @@ export function openDb(): Promise<IDBDatabase> {
       }
       if (!db.objectStoreNames.contains(STORES.meta)) {
         db.createObjectStore(STORES.meta, { keyPath: 'key' });
+      }
+      // v2: la audioguía. Un registro por archivo, con el nombre como clave.
+      if (!db.objectStoreNames.contains(STORES.audio)) {
+        db.createObjectStore(STORES.audio, { keyPath: 'name' });
       }
     };
 
@@ -154,3 +159,23 @@ export const saveDocs = (db: IDBDatabase, tripId: string, docs: DocsPayload) =>
 
 export const loadDocs = (db: IDBDatabase, tripId: string) =>
   get<StoredDocs>(db, STORES.docs, tripId);
+
+/* ── Audioguía ───────────────────────────────────────────────────────── */
+
+export interface StoredAudio {
+  /** Nombre del archivo: es lo que el viaje cita en `audio[].file`. */
+  name: string;
+  blob: Blob;
+}
+
+export const saveAudio = (db: IDBDatabase, name: string, blob: Blob) =>
+  put(db, STORES.audio, { name, blob } satisfies StoredAudio);
+
+export const loadAudio = (db: IDBDatabase, name: string) => get<StoredAudio>(db, STORES.audio, name);
+
+/** Sólo los nombres: leer los registros enteros traería cientos de megas a memoria. */
+export const audioNames = (db: IDBDatabase): Promise<string[]> =>
+  tx<IDBValidKey[]>(db, STORES.audio, 'readonly', (s) => s.getAllKeys()).then((keys) => keys.map(String));
+
+export const clearAudio = (db: IDBDatabase): Promise<undefined> =>
+  tx<undefined>(db, STORES.audio, 'readwrite', (s) => s.clear() as IDBRequest<undefined>);

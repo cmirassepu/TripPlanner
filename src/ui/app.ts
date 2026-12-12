@@ -7,7 +7,8 @@
  * es la posición del scroll, porque `innerHTML` la pierde.
  */
 
-import { openDb, savePlan, allPlans, saveJournal, loadJournal } from '../store/db.ts';
+import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio } from '../store/db.ts';
+import { initPlayer, playTrack } from './player.ts';
 import { storageStatus, requestPersistence } from '../store/install.ts';
 import { emptyJournal } from '../journal/types.ts';
 import {
@@ -83,7 +84,23 @@ async function start(): Promise<void> {
     mapOpen: false,
     flash: null,
     updateReady: false,
+    audioFiles: new Set(await audioNames(db).catch(() => [])),
+    audioNow: null,
   };
+
+  initPlayer({
+    tracks: () => state.plan?.audio ?? [],
+    blob: async (file) => (await loadAudio(db, file))?.blob,
+    has: (file) => state.audioFiles.has(file),
+    changed: (file) => {
+      state.audioNow = file;
+      render();
+    },
+    error: (message) => {
+      state.flash = message;
+      render();
+    },
+  });
 
   applyTextSize();
 
@@ -475,6 +492,38 @@ function onChange(event: Event): void {
   if (action === 'set-date') setClock({ ...state.clock, date: target.value || null });
   if (action === 'set-time') setClock({ ...state.clock, time: target.value || null });
   if (action === 'load-file' && target.files?.[0]) void loadFile(target.files[0]);
+  if (action === 'load-audio' && target.files?.length) void loadAudioFiles(Array.from(target.files));
+}
+
+/**
+ * La audioguía: los archivos elegidos se guardan uno a uno en IndexedDB con
+ * su nombre como clave, que es lo que el viaje cita. Uno a uno y no en una
+ * sola transacción: son cientos de megas, y así un fallo a mitad deja
+ * guardados los que ya entraron.
+ */
+async function loadAudioFiles(files: File[]): Promise<void> {
+  let saved = 0;
+  let failed = '';
+  for (const file of files) {
+    state.flash = `Saving audio… ${saved + 1} of ${files.length}`;
+    render();
+    try {
+      await saveAudio(db, file.name, file);
+      state.audioFiles.add(file.name);
+      saved++;
+    } catch {
+      failed = file.name;
+      break;
+    }
+  }
+  await requestPersistence().catch(() => false);
+  state.storage = await storageStatus();
+  const known = new Set(state.plans.flatMap((p) => (p.plan.audio ?? []).map((t) => t.file)));
+  const unknown = known.size ? files.filter((f) => !known.has(f.name)).length : 0;
+  state.flash = failed
+    ? `Saved ${saved} of ${files.length} audio files, then ${failed} failed (storage full?). Try the rest again.`
+    : `Saved ${saved} audio file${saved === 1 ? '' : 's'}.${unknown ? ` ${unknown} of them are not named in the trip, so nothing will play them.` : ''}`;
+  render();
 }
 
 /**
@@ -552,6 +601,21 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       render();
       break;
     }
+
+    case 'play': {
+      const track = state.plan?.audio?.find((t) => t.file === el.dataset.file);
+      if (track) await playTrack(track);
+      break;
+    }
+
+    case 'audio-clear':
+      if (!confirm('Remove all the audio files from this phone? The trip itself stays.')) break;
+      await clearAudio(db);
+      state.audioFiles = new Set();
+      state.storage = await storageStatus();
+      state.flash = 'Audio removed.';
+      render();
+      break;
 
     case 'top':
       window.scrollTo({ top: 0, behavior: 'smooth' });

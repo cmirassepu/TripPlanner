@@ -135,6 +135,10 @@ export interface AppState {
    * podría llegar hasta después del viaje, que es cuando ya no sirve.
    */
   updateReady: boolean;
+  /** Los archivos de la audioguía que hay guardados en el teléfono, por nombre. */
+  audioFiles: Set<string>;
+  /** El capítulo que está en el reproductor, suene o esté en pausa. */
+  audioNow: string | null;
 }
 
 export function today(clock: SimulatedClock, real = new Date()): string {

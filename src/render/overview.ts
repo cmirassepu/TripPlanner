@@ -147,7 +147,7 @@ ${routeStrip(legs)}
 
 <section id="notes" class="needs-notes" hidden>
   <h2>Notes for Claude</h2>
-  <p class="lede">Leave a note on any day, stop or place with its “Note” button, or a general one here. Claude reads them, updates the plan and replies.</p>
+  <p class="lede">Leave a note on any day, stop, place or thing still to book with its “Note” button, or a general one here. Claude reads them, updates the plan and replies.</p>
   ${noteSlot('general', 'General')}
   <ul class="note-all"></ul>
 </section>
@@ -680,7 +680,7 @@ function toBookBlock(plan: TripPayload, items: ToBook[]): string {
   // La lista va plegada bajo el título, que lleva la cuenta: ocupa media página y no siempre se viene a ella.
   return `<section id="tobook">
   <details class="fold top"><summary><h2>Still to book <span class="count">${items.length}</span></h2></summary>
-  <p class="lede">What needs booking soonest comes first. Each card has a “Book” link to the recommended place; other options are folded below it.</p>
+  <p class="lede">What needs booking soonest comes first. Each card has a “Book” link to the recommended place; other options are folded below it. Booked it, or want Claude to look into it? Leave a note on the card.</p>
   <div class="sortby">Sort by <button type="button" data-sort="by" aria-pressed="true">Book by</button><button type="button" data-sort="date" aria-pressed="false">Trip date</button></div>
   <ul class="tobook">${keyed.map((k) => toBookCard(plan, k.b, k.by)).join('')}</ul>
   </details>
@@ -760,8 +760,9 @@ function toBookCard(plan: TripPayload, b: ToBook, by = '9'): string {
       ${options ? `<ul>${options}</ul>` : ''}${b.tips ? `<p class="tip">${esc(b.tips)}</p>` : ''}
     </details>`
     : '';
+  // La nota apunta al id de la tarjeta, así el enlace de la lista de notas lleva a ella.
   return `<li id="book-${esc(b.id)}" class="bk${by === '0000-00-00' ? ' due' : ''}" data-by="${esc(by)}" data-date="${esc(b.date ?? '9')}"><div class="bh">${when}<b>${esc(b.title)}</b>${asked}${byPill}</div>
-    ${b.why ? `<p class="why">${esc(b.why)}</p>` : ''}${go}${more}</li>`;
+    ${b.why ? `<p class="why">${esc(b.why)}</p>` : ''}${go}${more}${noteSlot(`book-${b.id}`, `To book · ${b.title}`)}</li>`;
 }
 
 /* ── lo que falta ────────────────────────────────────────────────────── */

@@ -109,6 +109,14 @@ describe('vista general', () => {
     assert.match(out.slice(out.indexOf('id="todo"')), /2 things still to book/);
   });
 
+  test('cada tarjeta de lo que queda por reservar lleva su hueco para notas', () => {
+    const d = trip.payload.days[0];
+    const out = renderOverview(trip.payload, { toBook: [{ id: 'taxi', date: d.date, title: 'Taxi <to> the pier' }] });
+    const card = out.slice(out.indexOf('id="book-taxi"'), out.indexOf('</li>', out.indexOf('id="book-taxi"')));
+    assert.match(card, /<div class="note-slot needs-notes" hidden data-target="book-taxi" data-label="To book · Taxi &lt;to&gt; the pier">/);
+    assert.match(card, /✎ Note for Claude/);
+  });
+
   test('«book» manda sobre las opciones y no se repite entre ellas', () => {
     const d = trip.payload.days[0];
     const out = renderOverview(trip.payload, {

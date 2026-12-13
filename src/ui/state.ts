@@ -8,6 +8,7 @@ import type { Journal } from '../journal/types.ts';
 import type { StoredPlan } from '../store/db.ts';
 import type { AlertLevel } from '../core/alerts.ts';
 import type { StorageStatus } from '../store/install.ts';
+import type { ChecklistState } from '../core/checklists.ts';
 import { parseClock, type Minutes } from '../core/time.ts';
 
 export type Route =
@@ -16,6 +17,8 @@ export type Route =
   | { name: 'stop'; tripId: string; dayId: string; waypointId: string }
   | { name: 'place'; tripId: string; dayId: string; placeId: string }
   | { name: 'bookings'; tripId: string }
+  | { name: 'lists'; tripId: string }
+  | { name: 'list'; tripId: string; listId: string }
   | { name: 'hotel'; tripId: string; stayId: string }
   | { name: 'trip'; tripId: string }
   | { name: 'settings' };
@@ -41,6 +44,10 @@ export function parseRoute(hash: string): Route {
       return { name: 'day', tripId, dayId: parts[3], tab };
     }
     if (parts[2] === 'bookings') return { name: 'bookings', tripId: decodeURIComponent(parts[1]) };
+    if (parts[2] === 'lists') {
+      const tripId = decodeURIComponent(parts[1]);
+      return parts[3] ? { name: 'list', tripId, listId: decodeURIComponent(parts[3]) } : { name: 'lists', tripId };
+    }
     if (parts[2] === 'stay' && parts[3]) {
       return { name: 'hotel', tripId: decodeURIComponent(parts[1]), stayId: decodeURIComponent(parts[3]) };
     }
@@ -67,6 +74,10 @@ export function routeHash(route: Route): string {
       return `#/trip/${encodeURIComponent(route.tripId)}/day/${route.dayId}/place/${encodeURIComponent(route.placeId)}`;
     case 'bookings':
       return `#/trip/${encodeURIComponent(route.tripId)}/bookings`;
+    case 'lists':
+      return `#/trip/${encodeURIComponent(route.tripId)}/lists`;
+    case 'list':
+      return `#/trip/${encodeURIComponent(route.tripId)}/lists/${encodeURIComponent(route.listId)}`;
     case 'hotel':
       return `#/trip/${encodeURIComponent(route.tripId)}/stay/${encodeURIComponent(route.stayId)}`;
   }
@@ -139,6 +150,8 @@ export interface AppState {
   audioFiles: Set<string>;
   /** El capítulo que está en el reproductor, suene o esté en pausa. */
   audioNow: string | null;
+  /** Lo marcado y lo añadido en las listas del viaje abierto. `null` hasta leerlo. */
+  checks: ChecklistState | null;
 }
 
 export function today(clock: SimulatedClock, real = new Date()): string {

@@ -9,7 +9,7 @@
  * hotel, con la dirección en el idioma local para enseñarla al taxista.
  */
 
-import type { TripPayload, Day, Place, Stay, Booking, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized } from '../model/types.ts';
+import type { TripPayload, Day, Place, Stay, Booking, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized, Checklist } from '../model/types.ts';
 import type { AppState } from './state.ts';
 import { routeHash, today, nowMinutes, neighbours, type Route, type DayTab, type NearbyFilter } from './state.ts';
 import { computeSchedule, type Schedule } from '../core/schedule.ts';
@@ -22,6 +22,7 @@ import { summarise, sortForLibrary } from '../library/library.ts';
 import { formatBytes, installHint } from '../store/install.ts';
 import { verdict, type ProbeInfo, type ProbeResult } from '../spike/opfs.ts';
 import { ICONS, categoryIcon, legIcon } from './icons.ts';
+import { visibleLists, checkoutStay, scopeOf, tickKey, sectionsOf, progress } from '../core/checklists.ts';
 
 const MAPS_ON = false;
 
@@ -364,7 +365,9 @@ export function tripScreen(state: AppState): string {
         <h1>${esc(pick(plan.title, lang) ?? tripId)}</h1>
         <p class="meta">${plan.days.length} days · ${plan.stays.length} stays</p></div></div>
     ${todayCard}
-    <div class="section"><h2>Where we stay</h2><a class="chip" href="${esc(routeHash({ name: 'bookings', tripId }))}">All bookings</a></div>
+    <div class="section"><h2>Where we stay</h2><span class="links">${
+      visibleLists(plan).length ? `<a class="chip" href="${esc(routeHash({ name: 'lists', tripId }))}">Lists</a>` : ''
+    }<a class="chip" href="${esc(routeHash({ name: 'bookings', tripId }))}">All bookings</a></span></div>
     <div class="stays">${stays}</div>`;
 }
 
@@ -869,6 +872,93 @@ export function bookingsScreen(state: AppState): string {
     ${cards.length ? cards.map(bookingCard).join('') : '<p class="empty">No bookings yet.</p>'}`;
 }
 
+/* ── Listas para marcar ──────────────────────────────────────────────── */
+
+/** «For leaving Grand China Bangkok», en la lista que vale para un hotel. */
+function scopeLine(plan: TripPayload, list: Checklist, todayIso: string): string {
+  if (list.reset !== 'stay') return '';
+  const stay = checkoutStay(plan, todayIso);
+  return stay ? `For leaving ${stay.name}` : '';
+}
+
+/** Todas las listas del viaje, con cuántas cosas hay marcadas en cada una. */
+export function listsScreen(state: AppState): string {
+  const plan = state.plan;
+  const route = state.route;
+  if (!plan || route.name !== 'lists') return NOT_FOUND;
+  const todayIso = today(state.clock);
+
+  const rows = visibleLists(plan)
+    .map((list) => {
+      const { done, total } = progress(plan, list, state.checks, todayIso);
+      const pct = total ? Math.round((done / total) * 100) : 0;
+      const scope = scopeLine(plan, list, todayIso);
+      return `<li><a class="panel listrow${total && done === total ? ' all' : ''}" href="${esc(
+        routeHash({ name: 'list', tripId: route.tripId, listId: list.id }),
+      )}"><span><h3>${esc(list.title)}</h3>
+        <p class="meta">${done} of ${total} done${scope ? ` · ${esc(scope)}` : ''}</p>
+        <span class="bar-done"><i style="width:${pct}%"></i></span></span>
+        <span class="go">${ICONS.chev}</span></a></li>`;
+    })
+    .join('');
+
+  return `<div class="bar">${backLink(
+    routeHash({ name: 'trip', tripId: route.tripId }),
+    pick(plan.title, plan.primaryLanguage) ?? 'Trip',
+  )}</div>
+    <h1>Lists</h1>
+    ${rows ? `<ul class="lists">${rows}</ul>` : '<p class="empty">This trip has no lists.</p>'}`;
+}
+
+/**
+ * Una lista. Tocar una línea la marca o la desmarca; al final de cada sección
+ * se puede añadir algo, y lo añadido se puede quitar. Lo del archivo no se
+ * quita desde aquí: se cambia en el archivo.
+ */
+export function listScreen(state: AppState): string {
+  const plan = state.plan;
+  const route = state.route;
+  if (!plan || route.name !== 'list') return NOT_FOUND;
+  const list = (plan.checklists ?? []).find((l) => l.id === route.listId);
+  if (!list) return `<p class="empty">List not found.</p>`;
+  const todayIso = today(state.clock);
+  const scope = scopeOf(plan, list, todayIso);
+  const { done, total } = progress(plan, list, state.checks, todayIso);
+  const forWhat = scopeLine(plan, list, todayIso);
+
+  const sections = sectionsOf(list, state.checks)
+    .map((section) => {
+      const items = section.items
+        .map((item) => {
+          const key = tickKey(list.id, scope, item.id);
+          const ticked = !!state.checks?.ticks[key];
+          return `<li class="${ticked ? 'done' : ''}"><button class="check" data-act="tick" data-key="${esc(key)}" aria-pressed="${ticked}">
+              <span class="box">${ticked ? ICONS.tick : ''}</span>
+              <span class="txt">${esc(item.text)}${item.note ? `<small>${esc(item.note)}</small>` : ''}</span></button>${
+                item.added
+                  ? `<button class="drop" data-act="remove-item" data-list="${esc(list.id)}" data-item="${esc(
+                      item.id,
+                    )}" aria-label="Remove ${esc(item.text)}">${ICONS.close}</button>`
+                  : ''
+              }</li>`;
+        })
+        .join('');
+      return `<section class="cl">${section.title ? `<h2>${esc(section.title)}</h2>` : ''}
+        <ul class="checks">${items}</ul>
+        <form class="add" data-form="add" data-list="${esc(list.id)}" data-section="${section.index}">
+          <input name="text" placeholder="Add to ${esc(section.title ?? 'this list')}" autocomplete="off" enterkeyhint="done" aria-label="New item">
+          <button class="btn ghost" type="submit">Add</button></form></section>`;
+    })
+    .join('');
+
+  return `<div class="bar">${backLink(routeHash({ name: 'lists', tripId: route.tripId }), 'Lists')}</div>
+    ${forWhat ? `<p class="eyebrow">${esc(forWhat)}</p>` : ''}
+    <h1>${esc(list.title)}</h1>
+    <p class="meta">${done} of ${total} done</p>
+    ${sections}
+    ${done ? `<div class="btns"><button class="btn ghost" data-act="clear-ticks" data-list="${esc(list.id)}" data-scope="${esc(scope)}">Untick all</button></div>` : ''}`;
+}
+
 /* ── Hotel ───────────────────────────────────────────────────────────── */
 
 /* ── Cómo llegar, consejos y audioguía ───────────────────────────────── */
@@ -888,7 +978,7 @@ function directionsPanel(title: string, d: Directions | null | undefined, lang: 
     ${alts.length ? `<details class="alts"><summary>Other ways · ${alts.length}</summary><ul>${alts.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></details>` : ''}`;
   // Plegado (la página del hotel, que junta varios trayectos): el título y el resumen hacen de pestaña.
   if (folded) {
-    return `<details class="panel route"${folded === 'open' ? ' open' : ''}><summary><span class="eyebrow a">${esc(title)}</span>${
+    return `<details class="panel route folded"${folded === 'open' ? ' open' : ''}><summary><span class="eyebrow a">${esc(title)}</span>${
       summary ? `<span class="sum">${esc(summary)}</span>` : ''
     }</summary>${body}</details>`;
   }
@@ -898,13 +988,20 @@ function directionsPanel(title: string, d: Directions | null | undefined, lang: 
   </div>`;
 }
 
+/** Los consejos del sitio, plegados como el resto de la letra pequeña. */
 function tipsPanel(tips: Localized[] | undefined, lang: string): string {
   const items = (tips ?? []).map((t) => pick(t, lang)).filter((t): t is string => !!t);
   if (!items.length) return '';
-  return `<div class="panel tips"><p class="eyebrow a">Tips and tricks</p><ul>${items
+  return `<details class="panel tips folded"><summary><span class="eyebrow a">Tips and tricks · ${items.length}</span></summary><ul>${items
     .map((t) => `<li>${esc(t)}</li>`)
-    .join('')}</ul></div>`;
+    .join('')}</ul></details>`;
 }
+
+/** «Good to know», plegado: notas del día y datos del sitio. */
+const goodToKnow = (items: string[]): string =>
+  items.length
+    ? `<details class="panel folded"><summary><span class="eyebrow a">Good to know · ${items.length}</span></summary><ul>${items.join('')}</ul></details>`
+    : '';
 
 /**
  * Los capítulos de la audioguía como botones de reproducir. Un capítulo cuyo
@@ -933,7 +1030,7 @@ function audioList(state: AppState, tracks: AudioTrack[], heading: string): stri
  * tenga indicaciones, en orden. La página del hotel no es de un día concreto,
  * así que los junta todos, plegados; se abre el de hoy o, si no, el primero.
  */
-function stayRoutes(plan: TripPayload, stay: Stay, todayIso: string, lang: string): string {
+function stayRoutes(plan: TripPayload, stay: Stay, lang: string): string {
   if (!stay.place) return '';
   const found: { date: string; title: string; d: Directions }[] = [];
   for (const day of plan.days) {
@@ -951,9 +1048,9 @@ function stayRoutes(plan: TripPayload, stay: Stay, todayIso: string, lang: strin
     });
   }
   if (!found.length) return '';
-  const open = found.findIndex((f) => f.date === todayIso);
+  // Todas plegadas: el título y la línea de resumen ya dicen lo esencial.
   return `<div class="section"><h2>Getting here and away</h2></div>${found
-    .map((f, i) => directionsPanel(f.title, f.d, lang, i === (open < 0 ? 0 : open) ? 'open' : 'closed'))
+    .map((f) => directionsPanel(f.title, f.d, lang, 'closed'))
     .join('')}`;
 }
 
@@ -997,7 +1094,7 @@ export function hotelScreen(state: AppState): string {
     phone ? `<a class="btn ghost" href="tel:${esc(dial(phone))}">${ICONS.phone} ${esc(phone)}</a>` : '',
   ].join('');
   const notes = [pick(stay.notes, lang), pick(place?.deep, lang)].filter((s): s is string => !!s);
-  const facts = (place?.facts ?? []).map((f) => `<li>${esc(pick(f.text, lang) ?? '')}</li>`).join('');
+  const facts = (place?.facts ?? []).map((f) => `<li>${esc(pick(f.text, lang) ?? '')}</li>`);
 
   return `<div class="screen place" ${areaStyle(areaColor(plan, stay.area))}>
     <div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), 'Back')}<span class="eyebrow a">Hotel${
@@ -1015,9 +1112,9 @@ export function hotelScreen(state: AppState): string {
     </dl>
     ${notes.map((n) => `<p class="lead">${esc(n)}</p>`).join('')}
     ${place ? audioList(state, audioOfPlace(plan, place.id), 'Audio guide') : ''}
+    ${stayRoutes(plan, stay, lang)}
     ${tipsPanel(place?.tips, lang)}
-    ${stayRoutes(plan, stay, todayIso, lang)}
-    ${facts ? `<details class="panel"><summary>Good to know</summary><ul>${facts}</ul></details>` : ''}
+    ${goodToKnow(facts)}
     ${place ? nearbySection(plan, route.tripId, daysOfStay(plan, stay)[0] ?? plan.days[0], place) : ''}
   </div>`;
 }
@@ -1078,9 +1175,9 @@ export function stopScreen(state: AppState): string {
   const prev = index > 0 ? plan.places[day.waypoints[index - 1].place] : undefined;
   const nextW = day.waypoints[index + 1];
   const nextPlace = nextW ? plan.places[nextW.place] : undefined;
-  const arriving = directionsPanel(`Getting here${prev ? ` · from ${prev.name}` : ''}`, w.getThere, lang);
+  const arriving = directionsPanel(`Getting here${prev ? ` · from ${prev.name}` : ''}`, w.getThere, lang, 'closed');
   const leaving = nextW
-    ? directionsPanel(`Getting to your next stop · ${nextPlace?.name ?? nextW.place}`, nextW.getThere, lang)
+    ? directionsPanel(`Getting to your next stop · ${nextPlace?.name ?? nextW.place}`, nextW.getThere, lang, 'closed')
     : '';
   const audio = audioList(state, audioOfPlace(plan, w.place), 'Audio guide');
 
@@ -1088,9 +1185,10 @@ export function stopScreen(state: AppState): string {
     ${placeDetail(place, day, lang, stay?.area, {
       under: `<p class="meta">${esc(when)}${esc(travel)}</p>${anchor}${conflict}`,
       notes: w.notes ?? [],
-      after: `${audio}${arriving}${
+      after: `${audio}${
         choices ? `<div class="section options"><h2>Pick by mood</h2></div><ul class="spots">${choices}</ul>` : ''
-      }${tipsPanel(place.tips, lang)}${leaving}`,
+      }`,
+      folds: `${arriving}${leaving}${tipsPanel(place.tips, lang)}`,
     })}
     ${nearbySection(plan, route.tripId, day, place)}</div>`;
 }
@@ -1115,7 +1213,8 @@ export function placeScreen(state: AppState): string {
     ${placeDetail(place, day, plan.primaryLanguage, stay?.area, {
       under: '',
       notes: [],
-      after: audioList(state, audioOfPlace(plan, place.id), 'Audio guide') + tipsPanel(place.tips, plan.primaryLanguage),
+      after: audioList(state, audioOfPlace(plan, place.id), 'Audio guide'),
+      folds: tipsPanel(place.tips, plan.primaryLanguage),
     })}
     ${nearbySection(plan, route.tripId, day, place)}</div>`;
 }
@@ -1131,15 +1230,16 @@ function heroFigure(photo: Photo, lang: string): string {
 
 /**
  * Lo común a parada y sitio: la foto de portada, la descripción, los datos, la
- * lectura larga con las demás fotos repartidas entre sus secciones, y la letra
- * pequeña plegada.
+ * lectura larga con las demás fotos repartidas entre sus secciones, y al final,
+ * todo plegado y junto: cómo llegar, consejos y «Good to know».
  */
 function placeDetail(
   place: Place,
   day: Day,
   lang: string,
   area: string | null | undefined,
-  extra: { under: string; notes: Note[]; after: string },
+  /** `folds`: lo plegado que va junto a «Good to know», al final (cómo llegar, consejos). */
+  extra: { under: string; notes: Note[]; after: string; folds: string },
 ): string {
   const photos = photosOf(place);
   const hero = photos[0] ? heroFigure(photos[0], lang) : '';
@@ -1196,11 +1296,8 @@ function placeDetail(
     ${placeFacts(place, day, lang)}
     ${placeLinks(place, lang)}
     ${article}
-    ${
-      fineprint.length
-        ? `<details class="panel"><summary>Good to know · ${fineprint.length}</summary><ul>${fineprint.join('')}</ul></details>`
-        : ''
-    }
+    ${extra.folds}
+    ${goodToKnow(fineprint)}
     ${place.links?.guide ? `<p class="meta">Rough Guide: ${esc(place.links.guide)}</p>` : ''}`;
 }
 

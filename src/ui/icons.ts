@@ -28,6 +28,7 @@ export const ICONS = {
   next: wrap('<path d="M5 4l10 8-10 8z" fill="currentColor"/><path d="M19 4v16"/>'),
   sound: wrap('<path d="M4 14v-1a8 8 0 0 1 16 0v1"/><rect x="2.5" y="14" width="4.5" height="7" rx="1.5"/><rect x="17" y="14" width="4.5" height="7" rx="1.5"/>'),
   close: wrap('<path d="M6 6l12 12M18 6L6 18"/>'),
+  tick: wrap('<path d="M5 12.5l4.5 4.5L19 7.5"/>', ' stroke-width="3"'),
 } as const;
 
 export type IconName = keyof typeof ICONS;

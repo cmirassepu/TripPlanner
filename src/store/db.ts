@@ -13,6 +13,7 @@
 import type { TripPayload, Envelope } from '../model/types.ts';
 import type { Journal } from '../journal/types.ts';
 import type { DocsPayload } from '../model/docs.ts';
+import { emptyChecklistState, type ChecklistState } from '../core/checklists.ts';
 
 const DB_NAME = 'guia-viaje';
 const DB_VERSION = 2;
@@ -159,6 +160,22 @@ export const saveDocs = (db: IDBDatabase, tripId: string, docs: DocsPayload) =>
 
 export const loadDocs = (db: IDBDatabase, tripId: string) =>
   get<StoredDocs>(db, STORES.docs, tripId);
+
+/* ── Listas para marcar ──────────────────────────────────────────────── */
+
+/**
+ * Lo marcado y lo añadido, un registro por viaje en `meta`. Va aparte del plan
+ * para que cargar un archivo de viaje nuevo no borre lo ya marcado.
+ */
+const checksKey = (tripId: string) => `checklists:${tripId}`;
+
+export async function loadChecks(db: IDBDatabase, tripId: string): Promise<ChecklistState> {
+  const record = await get<{ key: string; state: ChecklistState }>(db, STORES.meta, checksKey(tripId));
+  return record?.state ?? emptyChecklistState(tripId);
+}
+
+export const saveChecks = (db: IDBDatabase, state: ChecklistState) =>
+  put(db, STORES.meta, { key: checksKey(state.tripId), state });
 
 /* ── Audioguía ───────────────────────────────────────────────────────── */
 

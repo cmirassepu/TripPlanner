@@ -274,6 +274,39 @@ export interface TripPayload {
   cover?: Photo | null;
   /** El contorno del país para el mapa del viaje. Lo escribe `scripts/maps/trip-map.ts`. */
   map?: TripMap | null;
+  /** Listas para marcar: lo que hay que hacer antes de salir, el equipaje, la salida de cada hotel. */
+  checklists?: Checklist[];
+}
+
+/**
+ * Una lista para marcar. El archivo trae lo que hay en ella; lo marcado y lo
+ * que se añade desde la app se guarda en el teléfono, no aquí, así que un
+ * archivo nuevo no borra lo ya marcado.
+ */
+export interface Checklist {
+  id: string;
+  title: string;
+  /** `false` = se guarda como registro y la app no la enseña. */
+  inApp?: boolean;
+  /**
+   * `stay` = las marcas valen para una salida de hotel: en la siguiente la
+   * lista empieza limpia. Sin él, lo marcado se queda marcado.
+   */
+  reset?: 'stay' | null;
+  sections: ChecklistSection[];
+}
+
+export interface ChecklistSection {
+  title?: string | null;
+  items: ChecklistItem[];
+}
+
+export interface ChecklistItem {
+  /** Único dentro de la lista: las marcas se guardan con él. */
+  id: string;
+  text: string;
+  /** Una línea de detalle debajo: por qué, cuánto, dónde. */
+  note?: string | null;
 }
 
 /**

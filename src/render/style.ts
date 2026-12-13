@@ -262,6 +262,11 @@ details[open]>.stay .open{transform:rotate(90deg)}
 .panel .ref{margin:.3rem 0;font-size:1.5rem;font-weight:700;letter-spacing:.04em;font-variant-numeric:tabular-nums;user-select:all;-webkit-user-select:all}
 a.panel{display:block;text-decoration:none}
 details.panel summary{font-weight:700;cursor:pointer}
+details.folded>summary{list-style:none;position:relative;padding-right:1.6rem}
+details.folded>summary::-webkit-details-marker{display:none}
+details.folded>summary::after{content:"";position:absolute;right:.25rem;top:.3rem;width:.45rem;height:.45rem;border-right:2px solid var(--a-ink);border-bottom:2px solid var(--a-ink);transform:rotate(45deg);transition:transform .15s}
+details.folded[open]>summary::after{transform:rotate(225deg);top:.5rem}
+details.folded[open]>summary{margin-bottom:.35rem}
 .bk{display:grid;grid-template-columns:40px 1fr;gap:.8rem;align-items:start}
 .bk .ic{width:40px;height:40px;border-radius:50%;background:var(--a-soft);color:var(--a-ink);display:grid;place-items:center}
 .bk .ic svg{width:18px;height:18px}
@@ -347,6 +352,36 @@ body.playing{padding-bottom:7.5rem}
 
 /* ajustes */
 .panel input{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:.4rem;padding:.2rem .4rem}
+/* listas para marcar */
+.section .links{display:flex;gap:.35rem;flex-wrap:wrap;justify-content:flex-end}
+.lists{list-style:none;margin:1rem 0 0;padding:0}
+a.listrow{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:center;text-decoration:none;color:inherit;margin:.6rem 0}
+.listrow h3{margin:0 0 .15rem}
+.listrow .go{color:var(--muted)}
+.listrow .go svg{width:16px;height:16px}
+.bar-done{display:block;height:5px;margin-top:.55rem;border-radius:3px;background:var(--line);overflow:hidden}
+.bar-done i{display:block;height:100%;background:var(--a);border-radius:3px}
+.listrow.all .bar-done i{background:var(--good)}
+.cl{margin:1.4rem 0 0}
+.cl h2{font-size:1.1rem;margin:0 0 .4rem}
+.checks{list-style:none;margin:0;padding:0;background:var(--card);border:1px solid var(--line);border-radius:1rem;overflow:hidden}
+.checks:empty{display:none}
+.checks li{display:flex;align-items:center;border-top:1px solid var(--line)}
+.checks li:first-child{border-top:none}
+.check{flex:1;display:flex;align-items:flex-start;gap:.75rem;padding:.75rem .9rem;min-height:3rem}
+.check .box{flex:none;width:1.45rem;height:1.45rem;margin-top:.05rem;border:2px solid var(--line);border-radius:.4rem;display:grid;place-items:center;color:#fff}
+.check .box svg{width:15px;height:15px}
+.check[aria-pressed=true] .box{background:var(--a);border-color:var(--a)}
+.check .txt{line-height:1.35}
+.check small{display:block;margin-top:.15rem;font-size:.8rem;color:var(--muted)}
+.checks li.done .txt{color:var(--muted);text-decoration:line-through;text-decoration-color:color-mix(in srgb,var(--muted) 50%,transparent)}
+.checks li.done small{text-decoration:none}
+.drop{flex:none;width:2.6rem;align-self:stretch;display:grid;place-items:center;color:var(--muted)}
+.drop svg{width:15px;height:15px}
+.add{display:flex;gap:.5rem;margin:.5rem 0 0}
+.add input{flex:1;min-width:0;font:inherit;font-size:1rem;color:inherit;background:var(--card);border:1px dashed var(--line);border-radius:2rem;padding:.5rem .9rem}
+.add input:focus{outline:none;border-style:solid;border-color:var(--a)}
+.add .btn{padding:.5rem .9rem}
 @media (prefers-reduced-motion:no-preference){.screen{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
 button:focus-visible,a:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 `;

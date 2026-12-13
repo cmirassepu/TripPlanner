@@ -46,6 +46,15 @@ Do not reopen these unless the user does.
   stay. Public or shared transport first when it is sensible; taxi as an alternative.
 - **Tips belong to the place.** `Place.tips` is a short list of practical advice
   (tickets, scams, what to carry). Day-specific reminders stay as notes on the stop.
+- **The detail at the bottom of a page starts folded.** On stop, place and hotel
+  pages, "Getting here", "Getting to your next stop", "Tips and tricks" and "Good to
+  know" sit together at the end, all collapsed; a route still shows its one-line
+  summary when closed.
+- **Checklists are in the trip file; ticks are on the phone.** `payload.checklists`
+  holds the lists (`inApp: false` = kept as a record, not shown; `reset: "stay"` =
+  ticks start fresh at each hotel check-out). Ticks and items added in the app are
+  kept in IndexedDB (`meta`, key `checklists:<tripId>`), so loading a new trip file
+  keeps them. They are not shared between phones, by choice.
 - **Audio is loaded apart from the trip.** `payload.audio` lists the audio-guide
   chapters (file name, title, day, place); the audio files themselves are picked in
   Settings › Audio guide and kept in IndexedDB. They never go in the repo or the

@@ -22,8 +22,49 @@ export function validatePlan(plan: TripPayload): Issue[] {
   }
   validatePlaces(plan, issues);
   validateAudio(plan, issues);
+  validateChecklists(plan, issues);
 
   return issues;
+}
+
+/**
+ * Las listas para marcar. Las marcas del teléfono se guardan con el id de la
+ * lista y el del elemento: uno repetido haría que marcar uno marcase dos.
+ */
+function validateChecklists(plan: TripPayload, issues: Issue[]): void {
+  if (plan.checklists == null) return;
+  if (!Array.isArray(plan.checklists)) {
+    issues.push(issue('E111', 'checklists', 'tiene que ser una lista'));
+    return;
+  }
+  const lists = new Set<string>();
+  plan.checklists.forEach((list, i) => {
+    const path = typeof list?.id === 'string' && list.id ? `checklists.${list.id}` : `checklists[${i}]`;
+    if (!list?.id || typeof list.title !== 'string' || !list.title.trim() || !Array.isArray(list.sections)) {
+      issues.push(issue('E100', path, 'hacen falta id, title y sections'));
+      return;
+    }
+    if (lists.has(list.id)) issues.push(issue('E104', path, `la lista "${list.id}" está repetida`));
+    lists.add(list.id);
+    if (list.reset != null && list.reset !== 'stay') {
+      issues.push(issue('E111', `${path}.reset`, `reset sólo puede ser "stay"; llegó ${JSON.stringify(list.reset)}`));
+    }
+    const items = new Set<string>();
+    list.sections.forEach((section, s) => {
+      if (!Array.isArray(section?.items)) {
+        issues.push(issue('E100', `${path}.sections[${s}]`, 'falta items'));
+        return;
+      }
+      section.items.forEach((item, j) => {
+        if (!item?.id || typeof item.text !== 'string' || !item.text.trim()) {
+          issues.push(issue('E100', `${path}.sections[${s}].items[${j}]`, 'cada elemento necesita id y text'));
+          return;
+        }
+        if (items.has(item.id)) issues.push(issue('E104', `${path}.${item.id}`, `"${item.id}" está repetido en la lista`));
+        items.add(item.id);
+      });
+    });
+  });
 }
 
 function validateDay(plan: TripPayload, day: Day, issues: Issue[]): void {

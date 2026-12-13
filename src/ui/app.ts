@@ -7,7 +7,8 @@
  * es la posición del scroll, porque `innerHTML` la pierde.
  */
 
-import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio } from '../store/db.ts';
+import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks } from '../store/db.ts';
+import { toggle, addItem, removeItem, clearTicks, type ChecklistState } from '../core/checklists.ts';
 import { initPlayer, playTrack } from './player.ts';
 import { storageStatus, requestPersistence } from '../store/install.ts';
 import { emptyJournal } from '../journal/types.ts';
@@ -27,6 +28,8 @@ import {
   stopScreen,
   placeScreen,
   bookingsScreen,
+  listsScreen,
+  listScreen,
   hotelScreen,
   settingsScreen,
   type SpikeView,
@@ -86,6 +89,7 @@ async function start(): Promise<void> {
     updateReady: false,
     audioFiles: new Set(await audioNames(db).catch(() => [])),
     audioNow: null,
+    checks: null,
   };
 
   initPlayer({
@@ -121,6 +125,7 @@ async function start(): Promise<void> {
   document.addEventListener('toggle', onToggle, true);
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
+  document.addEventListener('submit', onSubmit);
   document.addEventListener('touchstart', onTouchStart, { passive: true });
   document.addEventListener('touchend', onTouchEnd, { passive: true });
   document.addEventListener('touchcancel', () => (touching = false), { passive: true });
@@ -290,6 +295,8 @@ async function show(): Promise<void> {
   state.plan = tripId ? (state.plans.find((p) => p.tripId === tripId)?.plan ?? null) : null;
   // El registro no lo usa ninguna pantalla (la app es una guía, no un diario).
   state.journal = null;
+  // Lo marcado en las listas: un registro pequeño, se lee al entrar en el viaje.
+  if (tripId && state.checks?.tripId !== tripId) state.checks = await loadChecks(db, tripId);
 
   render();
   // `render` conserva el scroll para los repintados. Al cambiar de pantalla
@@ -324,9 +331,9 @@ let lastHtml = '';
 /** Hay un dedo en la pantalla: repintar ahora se comería el toque o el gesto. */
 let touching = false;
 
-/** El repintado periódico. Ajustes queda fuera: tiene campos que perderían el foco. */
+/** El repintado periódico. Ajustes y las listas quedan fuera: tienen campos que perderían el foco. */
 function tick(): void {
-  if (document.visibilityState !== 'visible' || state.route.name === 'settings') return;
+  if (document.visibilityState !== 'visible' || state.route.name === 'settings' || state.route.name === 'list') return;
   if (touching) {
     setTimeout(tick, 1500);
     return;
@@ -362,6 +369,10 @@ function render(onlyIfChanged = false): void {
             ? placeScreen(state)
             : state.route.name === 'bookings'
               ? bookingsScreen(state)
+              : state.route.name === 'lists'
+                ? listsScreen(state)
+                : state.route.name === 'list'
+                  ? listScreen(state)
               : state.route.name === 'hotel'
                 ? hotelScreen(state)
                 : state.route.name === 'trip'
@@ -621,6 +632,27 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
 
+    /* Listas para marcar */
+    case 'tick':
+      if (state.checks && el.dataset.key) await changeChecks(toggle(state.checks, el.dataset.key));
+      break;
+
+    case 'remove-item': {
+      const { list, item } = el.dataset;
+      if (!state.checks || !list || !item) break;
+      if (!confirm('Remove this item from the list?')) break;
+      await changeChecks(removeItem(state.checks, list, item));
+      break;
+    }
+
+    case 'clear-ticks': {
+      const { list, scope } = el.dataset;
+      if (!state.checks || !list || !scope) break;
+      if (!confirm('Untick everything on this list?')) break;
+      await changeChecks(clearTicks(state.checks, list, scope));
+      break;
+    }
+
     /* Mapa del día */
     case 'map-open':
       state.mapOpen = true;
@@ -701,6 +733,42 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       spike = { info: await probeInfo(), ranges: null, startedAt: null, busy: null };
       await navigate();
       break;
+  }
+}
+
+/**
+ * Añadir a una lista: el formulario de cada sección. Después se vuelve a poner
+ * el cursor en el mismo campo, para poder añadir varias cosas seguidas.
+ */
+function onSubmit(event: Event): void {
+  const form = event.target as HTMLFormElement;
+  if (form.dataset.form !== 'add') return;
+  event.preventDefault();
+  const input = form.querySelector('input');
+  const { list, section } = form.dataset;
+  if (!state.checks || !input || !list) return;
+  const next = addItem(state.checks, list, Number(section) || 0, input.value, `u${Date.now().toString(36)}`);
+  if (next === state.checks) return;
+  // El foco se pone en el mismo toque, antes de guardar: iOS sólo deja el
+  // teclado abierto si el campo se enfoca dentro del gesto del usuario.
+  void changeChecks(next, () =>
+    document.querySelector<HTMLInputElement>(`form[data-list="${CSS.escape(list)}"][data-section="${section}"] input`)?.focus(),
+  );
+}
+
+/**
+ * Se enseña al momento y se guarda después. Si no se puede guardar se dice:
+ * una marca que parece puesta y no lo está es peor que ninguna.
+ */
+async function changeChecks(next: ChecklistState, afterRender?: () => void): Promise<void> {
+  state.checks = next;
+  render();
+  afterRender?.();
+  try {
+    await saveChecks(db, next);
+  } catch {
+    state.flash = 'Could not save the list on this phone. Try again.';
+    render();
   }
 }
 

@@ -19,9 +19,25 @@ export interface ChecklistState {
   ticks: Record<string, true>;
   /** Lo añadido a mano, por id de lista. */
   added: Record<string, AddedItem[]>;
+  /**
+   * El orden puesto a mano, por `orderKey` (lista y sección): los ids en el
+   * orden elegido. Lo que no está aquí va detrás, en el orden del archivo.
+   */
+  order?: Record<string, string[]>;
+  /** Esconder lo ya marcado, en todas las listas. */
+  hideDone?: boolean;
 }
 
-export const emptyChecklistState = (tripId: string): ChecklistState => ({ tripId, ticks: {}, added: {} });
+export const emptyChecklistState = (tripId: string): ChecklistState => ({ tripId, ticks: {}, added: {}, order: {} });
+
+/** Un estado guardado por una versión anterior, completado con lo que le falte. */
+export const normalizeChecks = (tripId: string, saved: Partial<ChecklistState> | undefined): ChecklistState => ({
+  ...emptyChecklistState(tripId),
+  ...saved,
+  tripId,
+});
+
+export const orderKey = (listId: string, section: number): string => `${listId}/${section}`;
 
 /** Las listas que enseña la app: las que no son sólo un registro. */
 export const visibleLists = (plan: TripPayload): Checklist[] =>
@@ -66,8 +82,9 @@ export interface ShownSection {
 
 /**
  * Las secciones tal como se ven: las del archivo con lo añadido al final de
- * cada una. Una lista sin secciones tiene una sin título, para poder añadir.
- * Lo añadido a una sección que el archivo nuevo ya no tiene va a la última.
+ * cada una, y después el orden puesto a mano. Una lista sin secciones tiene
+ * una sin título, para poder añadir. Lo añadido a una sección que el archivo
+ * nuevo ya no tiene va a la última.
  */
 export function sectionsOf(list: Checklist, state: ChecklistState | null): ShownSection[] {
   const sections: ShownSection[] = (list.sections.length ? list.sections : [{ title: null, items: [] }]).map(
@@ -80,6 +97,17 @@ export function sectionsOf(list: Checklist, state: ChecklistState | null): Shown
   for (const item of state?.added[list.id] ?? []) {
     const target = sections[Math.min(Math.max(item.section, 0), sections.length - 1)];
     target.items.push({ id: item.id, text: item.text, added: true });
+  }
+  for (const section of sections) {
+    const order = state?.order?.[orderKey(list.id, section.index)];
+    if (!order?.length) continue;
+    // Lo ordenado primero, en su orden; lo nuevo detrás, en el del archivo.
+    const rank = new Map(order.map((id, i) => [id, i]));
+    const at = (id: string) => rank.get(id) ?? order.length;
+    section.items = section.items
+      .map((item, i) => ({ item, i }))
+      .sort((a, b) => at(a.item.id) - at(b.item.id) || a.i - b.i)
+      .map(({ item }) => item);
   }
   return sections;
 }
@@ -131,3 +159,25 @@ export function clearTicks(state: ChecklistState, listId: string, scope: string)
   >;
   return { ...state, ticks };
 }
+
+/**
+ * Mueve un elemento dentro de su sección: queda delante de `beforeId`, o al
+ * final si es null. Se guarda el orden entero de la sección, así que mover
+ * con lo marcado escondido no descoloca lo que no se ve.
+ */
+export function moveItem(
+  state: ChecklistState,
+  list: Checklist,
+  section: number,
+  itemId: string,
+  beforeId: string | null,
+): ChecklistState {
+  const shown = sectionsOf(list, state).find((s) => s.index === section);
+  if (!shown || !shown.items.some((i) => i.id === itemId) || itemId === beforeId) return state;
+  const ids = shown.items.map((i) => i.id).filter((id) => id !== itemId);
+  const at = beforeId === null ? -1 : ids.indexOf(beforeId);
+  ids.splice(at < 0 ? ids.length : at, 0, itemId);
+  return { ...state, order: { ...state.order, [orderKey(list.id, section)]: ids } };
+}
+
+export const setHideDone = (state: ChecklistState, hideDone: boolean): ChecklistState => ({ ...state, hideDone });

@@ -378,6 +378,15 @@ a.listrow{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:cent
 .checks li.done small{text-decoration:none}
 .drop{flex:none;width:2.6rem;align-self:stretch;display:grid;place-items:center;color:var(--muted)}
 .drop svg{width:15px;height:15px}
+.cl-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
+.cl-top .chip{padding:.4rem .8rem}
+.cl>.meta{margin:0}
+.grip{flex:none;width:2.6rem;align-self:stretch;display:grid;place-items:center;color:var(--muted);opacity:.55;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
+.grip svg{width:16px;height:16px}
+.checks li.lifted{position:relative;z-index:2;background:var(--card);box-shadow:0 6px 18px rgba(0,0,0,.18);border-radius:.6rem}
+.checks.sorting{overflow:visible}
+.checks.sorting li{-webkit-user-select:none;user-select:none}
+.checks li.leaving{opacity:0;transition:opacity .3s}
 .add{display:flex;gap:.5rem;margin:.5rem 0 0}
 .add input{flex:1;min-width:0;font:inherit;font-size:1rem;color:inherit;background:var(--card);border:1px dashed var(--line);border-radius:2rem;padding:.5rem .9rem}
 .add input:focus{outline:none;border-style:solid;border-color:var(--a)}

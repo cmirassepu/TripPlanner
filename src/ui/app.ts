@@ -8,8 +8,9 @@
  */
 
 import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks } from '../store/db.ts';
-import { toggle, addItem, removeItem, clearTicks, type ChecklistState } from '../core/checklists.ts';
+import { toggle, addItem, removeItem, clearTicks, moveItem, setHideDone, type ChecklistState } from '../core/checklists.ts';
 import { initPlayer, playTrack } from './player.ts';
+import { ICONS } from './icons.ts';
 import { storageStatus, requestPersistence } from '../store/install.ts';
 import { emptyJournal } from '../journal/types.ts';
 import {
@@ -126,6 +127,7 @@ async function start(): Promise<void> {
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
   document.addEventListener('submit', onSubmit);
+  document.addEventListener('pointerdown', onGripDown);
   document.addEventListener('touchstart', onTouchStart, { passive: true });
   document.addEventListener('touchend', onTouchEnd, { passive: true });
   document.addEventListener('touchcancel', () => (touching = false), { passive: true });
@@ -633,8 +635,25 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       break;
 
     /* Listas para marcar */
-    case 'tick':
-      if (state.checks && el.dataset.key) await changeChecks(toggle(state.checks, el.dataset.key));
+    case 'tick': {
+      if (!state.checks || !el.dataset.key) break;
+      const li = el.closest('li');
+      // Con lo hecho escondido, lo que se marca se desvanece antes de irse,
+      // para que se vea qué se ha marcado.
+      if (state.checks.hideDone && li && !state.checks.ticks[el.dataset.key]) {
+        if (li.classList.contains('leaving')) break;
+        li.classList.add('done');
+        el.setAttribute('aria-pressed', 'true');
+        el.querySelector('.box')!.innerHTML = ICONS.tick;
+        requestAnimationFrame(() => li.classList.add('leaving'));
+        await new Promise((r) => setTimeout(r, 350));
+      }
+      await changeChecks(toggle(state.checks, el.dataset.key));
+      break;
+    }
+
+    case 'hide-done':
+      if (state.checks) await changeChecks(setHideDone(state.checks, !state.checks.hideDone));
       break;
 
     case 'remove-item': {
@@ -754,6 +773,87 @@ function onSubmit(event: Event): void {
   void changeChecks(next, () =>
     document.querySelector<HTMLInputElement>(`form[data-list="${CSS.escape(list)}"][data-section="${section}"] input`)?.focus(),
   );
+}
+
+/**
+ * Ordenar a mano: se arrastra desde el asa de la derecha. La fila sigue al
+ * dedo y, al pasar la mitad de la vecina, cambia de sitio con ella en la
+ * página; al soltar se guarda el orden. Sólo dentro de su sección. El asa
+ * tiene `touch-action: none`, así que arrastrar no mueve la página, y el resto
+ * de la fila sigue sirviendo para desplazarse.
+ */
+function onGripDown(event: PointerEvent): void {
+  const grip = (event.target as Element).closest<HTMLElement>('[data-grip]');
+  const li = grip?.closest('li');
+  const ul = li?.parentElement;
+  if (!grip || !li || !ul || !state.checks || !state.plan || event.button > 0) return;
+  event.preventDefault();
+  // Se escucha en toda la ventana y no con captura sobre el asa: al mover la
+  // fila en la página el navegador suelta la captura y se perdería el gesto.
+  const pointer = event.pointerId;
+
+  const grabDy = event.clientY - li.getBoundingClientRect().top;
+  let y = event.clientY;
+  let frame = 0;
+  li.classList.add('lifted');
+  ul.classList.add('sorting');
+
+  const place = () => {
+    li.style.transform = '';
+    const top = y - grabDy;
+    for (;;) {
+      const prev = li.previousElementSibling as HTMLElement | null;
+      const next = li.nextElementSibling as HTMLElement | null;
+      const h = li.getBoundingClientRect().height;
+      if (prev) {
+        const r = prev.getBoundingClientRect();
+        if (top < r.top + r.height / 2) { ul.insertBefore(li, prev); continue; }
+      }
+      if (next) {
+        const r = next.getBoundingClientRect();
+        if (top + h > r.top + r.height / 2) { ul.insertBefore(li, next.nextElementSibling); continue; }
+      }
+      break;
+    }
+    li.style.transform = `translateY(${top - li.getBoundingClientRect().top}px)`;
+  };
+  // Cerca del borde de la pantalla la página se desplaza sola, para poder
+  // llevar una fila más allá de lo que se ve.
+  const scroll = () => {
+    const edge = 70;
+    const step = y < edge ? -(edge - y) / 6 : y > innerHeight - edge ? (y - (innerHeight - edge)) / 6 : 0;
+    if (step) { window.scrollBy(0, step); place(); }
+    frame = requestAnimationFrame(scroll);
+  };
+  frame = requestAnimationFrame(scroll);
+
+  const move = (e: PointerEvent) => {
+    if (e.pointerId !== pointer) return;
+    y = e.clientY;
+    place();
+  };
+  const end = (e: PointerEvent) => {
+    if (e.pointerId !== pointer) return;
+    cancelAnimationFrame(frame);
+    // Donde se suelta manda, aunque el último movimiento no haya llegado.
+    if (e.type === 'pointerup') { y = e.clientY; place(); }
+    removeEventListener('pointermove', move);
+    removeEventListener('pointerup', end);
+    removeEventListener('pointercancel', end);
+    li.classList.remove('lifted');
+    li.style.transform = '';
+    ul.classList.remove('sorting');
+    const list = state.plan?.checklists?.find((l) => l.id === ul.dataset.list);
+    const id = li.dataset.item;
+    if (!state.checks || !list || !id) return render();
+    const before = (li.nextElementSibling as HTMLElement | null)?.dataset.item ?? null;
+    const next = moveItem(state.checks, list, Number(ul.dataset.section) || 0, id, before);
+    if (next === state.checks) return render();
+    void changeChecks(next);
+  };
+  addEventListener('pointermove', move);
+  addEventListener('pointerup', end);
+  addEventListener('pointercancel', end);
 }
 
 /**

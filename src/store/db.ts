@@ -13,7 +13,7 @@
 import type { TripPayload, Envelope } from '../model/types.ts';
 import type { Journal } from '../journal/types.ts';
 import type { DocsPayload } from '../model/docs.ts';
-import { emptyChecklistState, type ChecklistState } from '../core/checklists.ts';
+import { normalizeChecks, type ChecklistState } from '../core/checklists.ts';
 
 const DB_NAME = 'guia-viaje';
 const DB_VERSION = 2;
@@ -171,7 +171,7 @@ const checksKey = (tripId: string) => `checklists:${tripId}`;
 
 export async function loadChecks(db: IDBDatabase, tripId: string): Promise<ChecklistState> {
   const record = await get<{ key: string; state: ChecklistState }>(db, STORES.meta, checksKey(tripId));
-  return record?.state ?? emptyChecklistState(tripId);
+  return normalizeChecks(tripId, record?.state);
 }
 
 export const saveChecks = (db: IDBDatabase, state: ChecklistState) =>

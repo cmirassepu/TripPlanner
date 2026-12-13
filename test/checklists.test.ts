@@ -21,6 +21,9 @@ import {
   addItem,
   removeItem,
   clearTicks,
+  moveItem,
+  setHideDone,
+  normalizeChecks,
 } from '../src/core/checklists.ts';
 import { validateFile } from '../src/validate/validate.ts';
 import { parseRoute, routeHash, type Route } from '../src/ui/state.ts';
@@ -160,5 +163,50 @@ describe('validador de listas', () => {
 
   test('si no es una lista se dice, sin romper', () => {
     assert.deepEqual(check({}).map((i) => i.code), ['E111']);
+  });
+});
+
+describe('orden a mano y lo hecho escondido', () => {
+  const ids = (st: ReturnType<typeof emptyChecklistState>, section = 0) =>
+    sectionsOf(packing, st)[section].items.map((i) => i.id);
+
+  test('mover delante de otro y al final, dentro de la sección', () => {
+    let st = addItem(emptyChecklistState('t'), 'packing', 0, 'Copies', 'u1');
+    assert.deepEqual(ids(st), ['passports', 'cards', 'u1']);
+    st = moveItem(st, packing, 0, 'u1', 'passports');
+    assert.deepEqual(ids(st), ['u1', 'passports', 'cards']);
+    st = moveItem(st, packing, 0, 'passports', null);
+    assert.deepEqual(ids(st), ['u1', 'cards', 'passports']);
+    // La otra sección no se toca.
+    assert.deepEqual(ids(st, 1), ['hat']);
+  });
+
+  test('lo añadido después del orden va al final; lo que no existe no cuenta', () => {
+    let st = moveItem(emptyChecklistState('t'), packing, 0, 'cards', 'passports');
+    st = addItem(st, 'packing', 0, 'Copies', 'u1');
+    assert.deepEqual(ids(st), ['cards', 'passports', 'u1']);
+    st = removeItem(st, 'packing', 'u1');
+    assert.deepEqual(ids(st), ['cards', 'passports']);
+  });
+
+  test('un movimiento imposible devuelve el mismo estado', () => {
+    const st = emptyChecklistState('t');
+    assert.equal(moveItem(st, packing, 0, 'hat', null), st, 'de otra sección');
+    assert.equal(moveItem(st, packing, 0, 'cards', 'cards'), st, 'delante de sí mismo');
+    assert.equal(moveItem(st, packing, 5, 'cards', null), st, 'sección que no hay');
+  });
+
+  test('esconder lo hecho se guarda en el estado', () => {
+    const st = setHideDone(emptyChecklistState('t'), true);
+    assert.equal(st.hideDone, true);
+    assert.equal(setHideDone(st, false).hideDone, false);
+  });
+
+  test('un estado guardado sin orden se completa al cargarlo', () => {
+    const old = { tripId: 't', ticks: { 'packing/-/cards': true as const }, added: {} };
+    const st = normalizeChecks('t', old);
+    assert.deepEqual(st.order, {});
+    assert.equal(st.ticks['packing/-/cards'], true);
+    assert.deepEqual(normalizeChecks('t', undefined), emptyChecklistState('t'));
   });
 });

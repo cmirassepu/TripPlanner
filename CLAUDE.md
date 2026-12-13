@@ -54,7 +54,8 @@ Do not reopen these unless the user does.
   holds the lists (`inApp: false` = kept as a record, not shown; `reset: "stay"` =
   ticks start fresh at each hotel check-out). Ticks and items added in the app are
   kept in IndexedDB (`meta`, key `checklists:<tripId>`), so loading a new trip file
-  keeps them. They are not shared between phones, by choice.
+  keeps them; so are the order set by dragging (within a section) and the "Hide
+  done" switch. They are not shared between phones, by choice.
 - **Audio is loaded apart from the trip.** `payload.audio` lists the audio-guide
   chapters (file name, title, day, place); the audio files themselves are picked in
   Settings › Audio guide and kept in IndexedDB. They never go in the repo or the

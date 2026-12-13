@@ -926,13 +926,20 @@ export function listScreen(state: AppState): string {
   const { done, total } = progress(plan, list, state.checks, todayIso);
   const forWhat = scopeLine(plan, list, todayIso);
 
+  const hideDone = !!state.checks?.hideDone;
+  const isDone = (id: string) => !!state.checks?.ticks[tickKey(list.id, scope, id)];
+
   const sections = sectionsOf(list, state.checks)
     .map((section) => {
-      const items = section.items
+      const shown = hideDone ? section.items.filter((i) => !isDone(i.id)) : section.items;
+      // Una sección hecha del todo, con lo hecho escondido, se queda en una línea.
+      const allDone =
+        hideDone && section.items.length && !shown.length ? `<p class="meta">All ${section.items.length} done</p>` : '';
+      const items = shown
         .map((item) => {
           const key = tickKey(list.id, scope, item.id);
-          const ticked = !!state.checks?.ticks[key];
-          return `<li class="${ticked ? 'done' : ''}"><button class="check" data-act="tick" data-key="${esc(key)}" aria-pressed="${ticked}">
+          const ticked = isDone(item.id);
+          return `<li class="${ticked ? 'done' : ''}" data-item="${esc(item.id)}"><button class="check" data-act="tick" data-key="${esc(key)}" aria-pressed="${ticked}">
               <span class="box">${ticked ? ICONS.tick : ''}</span>
               <span class="txt">${esc(item.text)}${item.note ? `<small>${esc(item.note)}</small>` : ''}</span></button>${
                 item.added
@@ -940,11 +947,11 @@ export function listScreen(state: AppState): string {
                       item.id,
                     )}" aria-label="Remove ${esc(item.text)}">${ICONS.close}</button>`
                   : ''
-              }</li>`;
+              }<span class="grip" data-grip aria-hidden="true">${ICONS.grip}</span></li>`;
         })
         .join('');
-      return `<section class="cl">${section.title ? `<h2>${esc(section.title)}</h2>` : ''}
-        <ul class="checks">${items}</ul>
+      return `<section class="cl">${section.title ? `<h2>${esc(section.title)}</h2>` : ''}${allDone}
+        <ul class="checks" data-list="${esc(list.id)}" data-section="${section.index}">${items}</ul>
         <form class="add" data-form="add" data-list="${esc(list.id)}" data-section="${section.index}">
           <input name="text" placeholder="Add to ${esc(section.title ?? 'this list')}" autocomplete="off" enterkeyhint="done" aria-label="New item">
           <button class="btn ghost" type="submit">Add</button></form></section>`;
@@ -954,7 +961,8 @@ export function listScreen(state: AppState): string {
   return `<div class="bar">${backLink(routeHash({ name: 'lists', tripId: route.tripId }), 'Lists')}</div>
     ${forWhat ? `<p class="eyebrow">${esc(forWhat)}</p>` : ''}
     <h1>${esc(list.title)}</h1>
-    <p class="meta">${done} of ${total} done</p>
+    <div class="cl-top"><p class="meta">${done} of ${total} done</p>
+      <button class="chip" data-act="hide-done" aria-pressed="${hideDone}">${hideDone ? `Show done${done ? ` · ${done}` : ''}` : 'Hide done'}</button></div>
     ${sections}
     ${done ? `<div class="btns"><button class="btn ghost" data-act="clear-ticks" data-list="${esc(list.id)}" data-scope="${esc(scope)}">Untick all</button></div>` : ''}`;
 }

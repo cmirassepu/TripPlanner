@@ -56,6 +56,8 @@ export function renderPrint(plan: TripPayload, opts: PrintOptions = {}): string 
   ${bookings.length ? bookingsTable(plan, bookings, lang) : '<p class="meta">None recorded.</p>'}
 </section>
 
+${insuranceBlock(plan, lang)}
+
 <section>
   <h2>Hotels</h2>
   ${stays.map((s) => stayBlock(plan, s, lang)).join('')}
@@ -92,6 +94,33 @@ export function bookingsTable(plan: TripPayload, bookings: Booking[], lang: stri
     })
     .join('');
   return `<table class="grid"><thead><tr><th>Date</th><th>What</th><th>Reference</th></tr></thead><tbody>${rows}</tbody></table>`;
+}
+
+/* ── Seguros ─────────────────────────────────────────────────────────── */
+
+/** Los seguros en papel: póliza, teléfonos y qué hacer. Nada si el viaje no trae ninguno. */
+export function insuranceBlock(plan: TripPayload, lang: string): string {
+  const list = plan.insurance ?? [];
+  if (!list.length) return '';
+  const blocks = list
+    .map((ins) => {
+      const lines = (ins.lines ?? []).map((l) => pick(l, lang)).filter((l): l is string => !!l);
+      const rows = [
+        ins.ref ? `<dt>Policy</dt><dd class="ref">${esc(ins.ref)}</dd>` : '',
+        ins.provider ? `<dt>With</dt><dd>${esc(ins.provider)}</dd>` : '',
+        ...(ins.phones ?? []).map((ph) => `<dt>${esc(pick(ph.label, lang) ?? 'Phone')}</dt><dd>${esc(ph.number)}</dd>`),
+      ].join('');
+      return `<div class="stay">
+    <h3>${esc(pick(ins.title, lang) ?? ins.id)}</h3>
+    <dl>${rows}</dl>
+    ${lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+  </div>`;
+    })
+    .join('');
+  return `<section>
+  <h2>Insurance</h2>
+  ${blocks}
+</section>`;
 }
 
 /* ── Hoteles ─────────────────────────────────────────────────────────── */

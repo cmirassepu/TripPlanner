@@ -255,6 +255,29 @@ export interface Booking {
   lines?: Localized[];
 }
 
+/**
+ * Un seguro del viaje: la póliza, a quién llamar y cómo reclamar. Va al final
+ * de «All bookings» porque se busca en el mismo momento que una reserva: con
+ * prisa y con el número de póliza delante.
+ */
+export interface Insurance {
+  id: string;
+  title: Localized;
+  /** Quién lo gestiona («XCover · Revolut Ultra»). */
+  provider?: string | null;
+  /** Número de póliza: se enseña en grande, como una referencia de reserva. */
+  ref?: string | null;
+  /** Teléfonos que se pulsan para llamar. `number` con prefijo internacional. */
+  phones?: InsurancePhone[];
+  /** Qué cubre y cómo reclamar, una idea por línea. */
+  lines?: Localized[];
+}
+
+export interface InsurancePhone {
+  label: Localized;
+  number: string;
+}
+
 export interface TripPayload {
   title: Localized;
   startDate: string;
@@ -276,6 +299,8 @@ export interface TripPayload {
   map?: TripMap | null;
   /** Listas para marcar: lo que hay que hacer antes de salir, el equipaje, la salida de cada hotel. */
   checklists?: Checklist[];
+  /** Los seguros del viaje. Salen al final de «All bookings» y en la copia impresa. */
+  insurance?: Insurance[];
 }
 
 /**

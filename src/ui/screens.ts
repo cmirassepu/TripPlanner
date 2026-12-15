@@ -869,7 +869,38 @@ export function bookingsScreen(state: AppState): string {
     pick(plan.title, plan.primaryLanguage) ?? 'Trip',
   )}</div>
     <h1>Bookings</h1>
-    ${cards.length ? cards.map(bookingCard).join('') : '<p class="empty">No bookings yet.</p>'}`;
+    ${cards.length ? cards.map(bookingCard).join('') : '<p class="empty">No bookings yet.</p>'}
+    ${insuranceSection(plan)}`;
+}
+
+/**
+ * Los seguros, al final de «All bookings». Los teléfonos son botones: el de
+ * urgencias se pulsa con prisa, no se copia.
+ */
+function insuranceSection(plan: TripPayload): string {
+  const list = plan.insurance ?? [];
+  if (!list.length) return '';
+  const lang = plan.primaryLanguage;
+  const cards = list.map((ins) => {
+    const lines = (ins.lines ?? []).map((l) => pick(l, lang)).filter((l): l is string => !!l);
+    const phones = (ins.phones ?? [])
+      .map(
+        (ph) =>
+          `<a class="btn ghost" href="tel:${esc(ph.number.replace(/[^\d+]/g, ''))}">${ICONS.phone} ${esc(
+            pick(ph.label, lang) ?? 'Call',
+          )} · ${esc(ph.number)}</a>`,
+      )
+      .join('');
+    return `<div class="panel bk ins"><div class="ic">${ICONS.shield}</div><div>
+      <p class="eyebrow">Insurance</p>
+      <h3>${esc(pick(ins.title, lang) ?? ins.id)}</h3>
+      ${ins.ref ? `<p class="ref">${esc(ins.ref)}</p>` : ''}
+      ${ins.provider ? `<dl><dt>With</dt><dd>${esc(ins.provider)}</dd></dl>` : ''}
+      ${phones ? `<div class="btns">${phones}</div>` : ''}
+      ${lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+    </div></div>`;
+  });
+  return `<div class="section"><h2>Insurance</h2></div>${cards.join('')}`;
 }
 
 /* ── Listas para marcar ──────────────────────────────────────────────── */

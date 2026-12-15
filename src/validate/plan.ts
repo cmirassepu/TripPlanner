@@ -23,8 +23,39 @@ export function validatePlan(plan: TripPayload): Issue[] {
   validatePlaces(plan, issues);
   validateAudio(plan, issues);
   validateChecklists(plan, issues);
+  validateInsurance(plan, issues);
 
   return issues;
+}
+
+/**
+ * Los seguros. Un teléfono sin prefijo internacional no se puede marcar desde
+ * otro país, que es justo donde hará falta.
+ */
+function validateInsurance(plan: TripPayload, issues: Issue[]): void {
+  if (plan.insurance == null) return;
+  if (!Array.isArray(plan.insurance)) {
+    issues.push(issue('E111', 'insurance', 'tiene que ser una lista'));
+    return;
+  }
+  const ids = new Set<string>();
+  plan.insurance.forEach((ins, i) => {
+    const path = typeof ins?.id === 'string' && ins.id ? `insurance.${ins.id}` : `insurance[${i}]`;
+    if (!ins?.id || ins.title == null) {
+      issues.push(issue('E100', path, 'hacen falta id y title'));
+      return;
+    }
+    if (ids.has(ins.id)) issues.push(issue('E104', path, `el seguro "${ins.id}" está repetido`));
+    ids.add(ins.id);
+    checkLocalized(plan, ins.title, `${path}.title`, issues);
+    (ins.phones ?? []).forEach((ph, j) => {
+      if (typeof ph?.number !== 'string' || !/^\+\d[\d ]{5,}$/.test(ph.number.trim())) {
+        issues.push(
+          issue('E111', `${path}.phones[${j}].number`, `tiene que empezar por + y el prefijo del país; llegó ${JSON.stringify(ph?.number)}`),
+        );
+      }
+    });
+  });
 }
 
 /**

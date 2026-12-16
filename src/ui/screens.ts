@@ -22,6 +22,7 @@ import { summarise, sortForLibrary } from '../library/library.ts';
 import { formatBytes, installHint } from '../store/install.ts';
 import { verdict, type ProbeInfo, type ProbeResult } from '../spike/opfs.ts';
 import { ICONS, categoryIcon, legIcon } from './icons.ts';
+import { HOME_CURRENCY, formatMoney, plainAmount, parseAmount, toHome, toLocal, quickAmounts, daysApart } from '../core/money.ts';
 import { visibleLists, checkoutStay, scopeOf, tickKey, sectionsOf, progress } from '../core/checklists.ts';
 
 const MAPS_ON = false;
@@ -367,6 +368,8 @@ export function tripScreen(state: AppState): string {
     ${todayCard}
     <div class="section"><h2>Where we stay</h2><span class="links">${
       visibleLists(plan).length ? `<a class="chip" href="${esc(routeHash({ name: 'lists', tripId }))}">Lists</a>` : ''
+    }${
+      plan.currency !== HOME_CURRENCY ? `<a class="chip" href="${esc(routeHash({ name: 'money', tripId }))}">Money</a>` : ''
     }<a class="chip" href="${esc(routeHash({ name: 'bookings', tripId }))}">All bookings</a></span></div>
     <div class="stays">${stays}</div>`;
 }
@@ -1065,6 +1068,83 @@ export function listScreen(state: AppState): string {
       <button class="chip" data-act="hide-done" aria-pressed="${hideDone}">${hideDone ? `Show done${done ? ` · ${done}` : ''}` : 'Hide done'}</button></div>
     ${sections}
     ${done ? `<div class="btns"><button class="btn ghost" data-act="clear-ticks" data-list="${esc(list.id)}" data-scope="${esc(scope)}">Untick all</button></div>` : ''}`;
+}
+
+/* ── Dinero ──────────────────────────────────────────────────────────── */
+
+/** «฿», «€»: el símbolo corto de una moneda, o su código si no tiene. */
+function symbolOf(currency: string): string {
+  try {
+    const parts = new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0);
+    return parts.find((p) => p.type === 'currency')?.value ?? currency;
+  } catch {
+    return currency;
+  }
+}
+
+/**
+ * El conversor: dos campos, la moneda del viaje y el euro. Al escribir en uno
+ * se rellena el otro sin repintar (app.ts), para no cerrar el teclado. Debajo,
+ * la tabla de los billetes de siempre y de dónde sale el cambio.
+ */
+export function moneyScreen(state: AppState): string {
+  const plan = state.plan;
+  const route = state.route;
+  if (!plan || route.name !== 'money') return NOT_FOUND;
+  const local = plan.currency;
+  const home = HOME_CURRENCY;
+  const rate = state.rate;
+  const todayIso = today(state.clock);
+
+  // Lo escrito se conserva en el estado; el otro campo se calcula.
+  const typed = parseAmount(state.money.amount);
+  const other =
+    rate && typed !== null
+      ? state.money.side === 'local'
+        ? plainAmount(toHome(typed, rate), home, rate)
+        : plainAmount(toLocal(typed, rate), local, rate)
+      : '';
+  const value = (side: 'local' | 'home') => (state.money.side === side ? state.money.amount : other);
+  const field = (side: 'local' | 'home', currency: string) =>
+    `<label><span class="sym">${esc(symbolOf(currency))}</span><input data-money="${side}" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="0" value="${esc(
+      value(side),
+    )}" aria-label="Amount in ${esc(currency)}"${rate ? '' : ' disabled'}><span class="code">${esc(currency)}</span></label>`;
+
+  const age = rate ? daysApart(rate.date, todayIso) : 0;
+  const source = !rate
+    ? ''
+    : rate.source === 'manual'
+      ? `Your rate, set ${esc(niceDate(rate.date))}`
+      : `Official rate of ${esc(niceDate(rate.date))}${age > 7 ? ' · may be out of date' : ''}`;
+  const rateLine = rate
+    ? `<div class="rateline"><span><b>1 ${esc(home)} = ${esc(formatMoney(rate.perHome, local))}</b>
+        <span class="meta">${source}</span></span>
+        <button class="chip" data-act="rate-update"${state.rateLoading ? ' disabled' : ''}>${state.rateLoading ? 'Updating…' : rate.source === 'manual' ? 'Use official' : 'Update'}</button></div>`
+    : `<div class="panel"><h3>No exchange rate yet</h3>
+        <p>Connect to the internet and tap Update, or type below the rate the exchange booth gives you.</p>
+        <div class="btns"><button class="btn" data-act="rate-update"${state.rateLoading ? ' disabled' : ''}>${state.rateLoading ? 'Updating…' : 'Update'}</button></div></div>`;
+
+  const glance = rate
+    ? `<h2>At a glance</h2><ul class="glance">${quickAmounts(rate)
+        .map(
+          (n) =>
+            `<li><span>${esc(formatMoney(n, local, rate))}</span><span>${esc(formatMoney(toHome(n, rate), home))}</span></li>`,
+        )
+        .join('')}</ul>`
+    : '';
+
+  return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), pick(plan.title, plan.primaryLanguage) ?? 'Trip')}</div>
+    <h1>Money</h1>
+    <div class="conv">${field('local', local)}${field('home', home)}</div>
+    ${rateLine}
+    ${glance}
+    <details class="fold"><summary>Use a different rate</summary>
+      <p class="meta">Exchange booths and card payments give a little less than the official rate. Type the ${esc(
+        local,
+      )} you get for 1 ${esc(home)} to convert with that instead.</p>
+      <form class="add" data-form="rate"><input name="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="${esc(
+        local,
+      )} for 1 ${esc(home)}" aria-label="${esc(local)} for 1 ${esc(home)}"><button class="btn ghost" type="submit">Set</button></form></details>`;
 }
 
 /* ── Hotel ───────────────────────────────────────────────────────────── */

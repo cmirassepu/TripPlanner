@@ -10,6 +10,7 @@
 import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks } from '../store/db.ts';
 import { toggle, addItem, removeItem, clearTicks, moveItem, setHideDone, type ChecklistState } from '../core/checklists.ts';
 import { initPlayer, playTrack } from './player.ts';
+import { HOME_CURRENCY, ecbUrl, rateFromEcb, readRate, rateKey, rateIsStale, parseAmount, plainAmount, toHome, toLocal, type Rate } from '../core/money.ts';
 import { ICONS } from './icons.ts';
 import { storageStatus, requestPersistence } from '../store/install.ts';
 import { emptyJournal } from '../journal/types.ts';
@@ -32,6 +33,7 @@ import {
   passScreen,
   listsScreen,
   listScreen,
+  moneyScreen,
   hotelScreen,
   settingsScreen,
   type SpikeView,
@@ -92,6 +94,9 @@ async function start(): Promise<void> {
     audioFiles: new Set(await audioNames(db).catch(() => [])),
     audioNow: null,
     checks: null,
+    rate: null,
+    rateLoading: false,
+    money: { amount: '', side: 'local' },
   };
 
   initPlayer({
@@ -128,6 +133,7 @@ async function start(): Promise<void> {
   document.addEventListener('click', onClick);
   document.addEventListener('change', onChange);
   document.addEventListener('submit', onSubmit);
+  document.addEventListener('input', onInput);
   document.addEventListener('pointerdown', onGripDown);
   document.addEventListener('touchstart', onTouchStart, { passive: true });
   document.addEventListener('touchend', onTouchEnd, { passive: true });
@@ -300,6 +306,8 @@ async function show(): Promise<void> {
   state.journal = null;
   // Lo marcado en las listas: un registro pequeño, se lee al entrar en el viaje.
   if (tripId && state.checks?.tripId !== tripId) state.checks = await loadChecks(db, tripId);
+  // El cambio de moneda vive en el teléfono, no en el archivo del viaje.
+  state.rate = state.plan ? readRate(localStorage.getItem(rateKey(state.plan.currency))) : null;
 
   render();
   // `render` conserva el scroll para los repintados. Al cambiar de pantalla
@@ -316,6 +324,11 @@ async function show(): Promise<void> {
       });
     }
     onScroll();
+  }
+  // Con la pantalla ya pintada y en su sitio: pedirlo antes la pintaría con el
+  // scroll de la pantalla de la que se viene.
+  if (state.route.name === 'money' && navigator.onLine && rateIsStale(state.rate, today(state.clock))) {
+    void updateRate(false);
   }
 }
 
@@ -336,7 +349,7 @@ let touching = false;
 
 /** El repintado periódico. Ajustes y las listas quedan fuera: tienen campos que perderían el foco. */
 function tick(): void {
-  if (document.visibilityState !== 'visible' || state.route.name === 'settings' || state.route.name === 'list') return;
+  if (document.visibilityState !== 'visible' || state.route.name === 'settings' || state.route.name === 'list' || state.route.name === 'money') return;
   if (touching) {
     setTimeout(tick, 1500);
     return;
@@ -378,6 +391,8 @@ function render(onlyIfChanged = false): void {
                 ? listsScreen(state)
                 : state.route.name === 'list'
                   ? listScreen(state)
+                : state.route.name === 'money'
+                  ? moneyScreen(state)
               : state.route.name === 'hotel'
                 ? hotelScreen(state)
                 : state.route.name === 'trip'
@@ -388,7 +403,15 @@ function render(onlyIfChanged = false): void {
     (state.flash ? `<div class="install">${escapeText(state.flash)}</div>` : '') + screen + clockBanner();
   if (onlyIfChanged && html === lastHtml) return;
   lastHtml = html;
+  // Un repintado con el conversor en uso (llega el cambio de internet) no debe
+  // dejar al usuario sin el campo en el que estaba escribiendo.
+  const typing = (document.activeElement as HTMLElement | null)?.dataset?.money;
   root.innerHTML = html;
+  if (typing) {
+    const input = root.querySelector<HTMLInputElement>(`[data-money="${typing}"]`);
+    input?.focus();
+    input?.setSelectionRange(input.value.length, input.value.length);
+  }
   root.querySelectorAll('details').forEach((d, i) => {
     const open = openDetails.get(detailsKey(i));
     if (open !== undefined) d.open = open;
@@ -633,6 +656,11 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       render();
       break;
 
+    /* Conversor de moneda */
+    case 'rate-update':
+      await updateRate(true);
+      break;
+
     case 'top':
       window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
@@ -764,6 +792,11 @@ async function act(action: string, el: HTMLElement): Promise<void> {
  */
 function onSubmit(event: Event): void {
   const form = event.target as HTMLFormElement;
+  if (form.dataset.form === 'rate') {
+    event.preventDefault();
+    setManualRate(form.querySelector('input')?.value ?? '');
+    return;
+  }
   if (form.dataset.form !== 'add') return;
   event.preventDefault();
   const input = form.querySelector('input');
@@ -776,6 +809,78 @@ function onSubmit(event: Event): void {
   void changeChecks(next, () =>
     document.querySelector<HTMLInputElement>(`form[data-list="${CSS.escape(list)}"][data-section="${section}"] input`)?.focus(),
   );
+}
+
+/* ── Conversor de moneda ──────────────────────────────────────────────── */
+
+/**
+ * Al escribir en un campo del conversor se rellena el otro, sin repintar: un
+ * repintado cerraría el teclado a cada cifra. Lo escrito queda en el estado
+ * por si algo repinta después.
+ */
+function onInput(event: Event): void {
+  const input = event.target as HTMLInputElement;
+  const side = input.dataset.money;
+  if ((side !== 'local' && side !== 'home') || !state.plan) return;
+  state.money = { amount: input.value, side };
+  const rate = state.rate;
+  const n = parseAmount(input.value);
+  const other = document.querySelector<HTMLInputElement>(`[data-money="${side === 'local' ? 'home' : 'local'}"]`);
+  if (!other) return;
+  other.value =
+    rate && n !== null
+      ? side === 'local'
+        ? plainAmount(toHome(n, rate), HOME_CURRENCY, rate)
+        : plainAmount(toLocal(n, rate), state.plan.currency, rate)
+      : '';
+}
+
+function saveRate(rate: Rate): void {
+  if (!state.plan) return;
+  localStorage.setItem(rateKey(state.plan.currency), JSON.stringify(rate));
+  state.rate = rate;
+}
+
+/**
+ * Pide el cambio del día. `loud`: lo ha pedido el usuario con el botón, así
+ * que se dice si falla; la petición automática al abrir la pantalla calla.
+ */
+async function updateRate(loud: boolean): Promise<void> {
+  const plan = state.plan;
+  if (!plan || state.rateLoading) return;
+  state.rateLoading = true;
+  render();
+  let got: Rate | null = null;
+  try {
+    const response = await fetch(ecbUrl(plan.currency), { cache: 'no-store', signal: AbortSignal.timeout(8000) });
+    got = response.ok ? rateFromEcb(await response.json(), plan.currency) : null;
+  } catch {
+    got = null;
+  }
+  state.rateLoading = false;
+  if (got) {
+    saveRate(got);
+    if (loud) state.flash = null;
+  } else if (loud) {
+    state.flash = state.rate
+      ? 'Could not update the rate (no connection?). Still using the one shown.'
+      : 'Could not get the rate (no connection?). You can type it under "Use a different rate".';
+  }
+  if (state.route.name === 'money') render();
+}
+
+/** El cambio escrito a mano: el de la casa de cambio. Vale hasta que se pida el oficial. */
+function setManualRate(text: string): void {
+  const perHome = parseAmount(text);
+  if (perHome === null || !(perHome > 0)) {
+    state.flash = 'Type how many units you get for 1 euro, for example 35.5.';
+    render();
+    return;
+  }
+  saveRate({ perHome, date: today(state.clock), source: 'manual' });
+  state.flash = null;
+  (document.activeElement as HTMLElement | null)?.blur();
+  render();
 }
 
 /**

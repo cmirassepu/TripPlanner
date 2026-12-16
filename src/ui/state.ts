@@ -9,6 +9,7 @@ import type { StoredPlan } from '../store/db.ts';
 import type { AlertLevel } from '../core/alerts.ts';
 import type { StorageStatus } from '../store/install.ts';
 import type { ChecklistState } from '../core/checklists.ts';
+import type { Rate } from '../core/money.ts';
 import { parseClock, type Minutes } from '../core/time.ts';
 
 export type Route =
@@ -21,6 +22,7 @@ export type Route =
   | { name: 'lists'; tripId: string }
   | { name: 'list'; tripId: string; listId: string }
   | { name: 'hotel'; tripId: string; stayId: string }
+  | { name: 'money'; tripId: string }
   | { name: 'trip'; tripId: string }
   | { name: 'settings' };
 
@@ -58,6 +60,7 @@ export function parseRoute(hash: string): Route {
       const tripId = decodeURIComponent(parts[1]);
       return parts[3] ? { name: 'list', tripId, listId: decodeURIComponent(parts[3]) } : { name: 'lists', tripId };
     }
+    if (parts[2] === 'money') return { name: 'money', tripId: decodeURIComponent(parts[1]) };
     if (parts[2] === 'stay' && parts[3]) {
       return { name: 'hotel', tripId: decodeURIComponent(parts[1]), stayId: decodeURIComponent(parts[3]) };
     }
@@ -92,6 +95,8 @@ export function routeHash(route: Route): string {
       return `#/trip/${encodeURIComponent(route.tripId)}/lists/${encodeURIComponent(route.listId)}`;
     case 'hotel':
       return `#/trip/${encodeURIComponent(route.tripId)}/stay/${encodeURIComponent(route.stayId)}`;
+    case 'money':
+      return `#/trip/${encodeURIComponent(route.tripId)}/money`;
   }
 }
 
@@ -164,6 +169,12 @@ export interface AppState {
   audioNow: string | null;
   /** Lo marcado y lo añadido en las listas del viaje abierto. `null` hasta leerlo. */
   checks: ChecklistState | null;
+  /** El cambio entre la moneda del viaje abierto y el euro, guardado en el teléfono. */
+  rate: Rate | null;
+  /** Se está pidiendo el cambio a internet. */
+  rateLoading: boolean;
+  /** Lo último escrito en el conversor y en qué campo, para que un repintado no lo borre. */
+  money: { amount: string; side: 'local' | 'home' };
 }
 
 export function today(clock: SimulatedClock, real = new Date()): string {

@@ -24,6 +24,7 @@ describe('rutas', () => {
       { name: 'library' },
       { name: 'settings' },
       { name: 'trip', tripId },
+      { name: 'money', tripId },
       { name: 'day', tripId, dayId: first.id, tab: 'timeline' },
       { name: 'day', tripId, dayId: first.id, tab: 'bookings' },
       { name: 'stop', tripId, dayId: first.id, waypointId: first.waypoints[0].id },

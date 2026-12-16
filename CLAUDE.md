@@ -60,6 +60,12 @@ Do not reopen these unless the user does.
   chapters (file name, title, day, place); the audio files themselves are picked in
   Settings › Audio guide and kept in IndexedDB. They never go in the repo or the
   trip file. The player lives outside `#app` so a repaint does not cut the sound.
+- **The exchange rate lives on the phone, not in the trip file.** The *Money* screen
+  (a chip on the trip page, shown when `payload.currency` is not EUR) converts both
+  ways. It fetches the official ECB rate from api.frankfurter.dev when it is online
+  and the saved one is over a day old, and keeps it in `localStorage`
+  (`rate:<currency>:EUR`) for offline use. A rate typed by hand (the exchange booth's)
+  is never overwritten automatically; "Use official" brings the ECB rate back.
 - **On flight days the departure time leads.** The flight is a `departure` anchor at
   its departure time; the check-in cutoff is a note.
 - **English only**, for the app's labels and for trip content. Validator messages,

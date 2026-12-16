@@ -110,7 +110,7 @@ import { stopScreen, placeScreen, hotelScreen } from '../src/ui/screens.ts';
 const sevilla: TripFile = JSON.parse(
   readFileSync(fileURLToPath(new URL('../Prep Docs/sevilla-test.trip.json', import.meta.url)), 'utf8'),
 );
-const ORDER = ['Getting around', 'The story', 'More photos', 'Tips and tricks', 'Good to know', 'Nearby'];
+const ORDER = ['Audio guide', 'Getting around', 'The story', 'More photos', 'Tips and tricks', 'Good to know', 'Nearby'];
 const folds = (html: string) => [...html.matchAll(/<span class="st">([^<]+?)(?: <span|<\/span>)/g)].map((m) => m[1]);
 
 describe('páginas de detalle', () => {

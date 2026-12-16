@@ -358,6 +358,18 @@ details.route:not([open])>summary .sum{font-weight:500;color:var(--muted);font-s
 /* Abierta, el resumen ya está dentro: no se repite. */
 .sect[open]>summary .sum{display:none}
 .sect-body{padding:0 0 1rem}
+.sects.day{margin:0 0 1rem}
+/* «Read more»: el párrafo cortado a tres líneas; abierto, entero. */
+details.clamp>summary{list-style:none;cursor:pointer;display:block}
+details.clamp>summary::-webkit-details-marker{display:none}
+details.clamp:not([open]) p{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;line-clamp:3;overflow:hidden}
+details.clamp .more{display:inline-block;margin-top:.25rem;font-weight:700;font-size:.85rem;color:var(--a-ink)}
+details.clamp .more::before{content:"Read more"}
+details.clamp[open] .more::before{content:"Show less"}
+details.clamp.fits .more{display:none}
+details.clamp.fits>summary{cursor:default}
+details.clamp>summary .intro{margin:0}
+details.clamp:has(.intro){margin:0 0 1.1rem}
 .sect-body>ul{margin:0;padding-left:1.1rem;font-size:.9rem}
 .sect-body>ul>li{margin:.4rem 0}
 .sect-body>ul a{color:var(--a-ink)}

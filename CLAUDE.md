@@ -61,10 +61,11 @@ Do not reopen these unless the user does.
   (tickets, scams, what to carry). Day-specific reminders stay as notes on the stop.
 - **Detail pages share one layout.** Stop, place and hotel pages show at the top,
   open, only what is needed to act: photo and name, one "when" line (the time at a
-  stop, the nights at a hotel), warnings, the one-paragraph description, buttons
-  (Google Maps, Pin, Call; the taxi card at a hotel), key facts (open today, price;
-  the confirmation at a hotel), then the audio guide and, at a meal, "Pick by mood".
-  Below, folded, always in this order: *Getting around* (getting here and getting to
+  stop, the nights at a hotel), warnings, the description cut to three lines with
+  "Read more" (so every page starts the same height; the day's intro on *Plan* does
+  the same), buttons (Google Maps, Pin, Call; the taxi card at a hotel), key facts
+  (open today, price; the confirmation at a hotel) and, at a meal, "Pick by mood".
+  Below, folded, always in this order: *Audio guide*, *Getting around* (getting here and getting to
   the next stop together; at a hotel every way in and out; closed it shows the route
   summary), *The story*, *Tips and tricks*, *Good to know* (notes, facts, address,
   phone, Wikipedia and website) and *Nearby*. On the day's *Places* tab, *Food &

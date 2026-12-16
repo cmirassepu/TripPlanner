@@ -436,7 +436,16 @@ function render(onlyIfChanged = false): void {
     if (open !== undefined) d.open = open;
   });
   window.scrollTo({ top: scroll });
+  markFits(root);
   updateNowButton();
+}
+
+/** Los párrafos con «Read more» que caben en tres líneas no necesitan el botón. */
+function markFits(root: HTMLElement): void {
+  root.querySelectorAll<HTMLDetailsElement>('details.clamp:not([open])').forEach((d) => {
+    const p = d.querySelector('p');
+    if (p && p.scrollHeight <= p.clientHeight + 2) d.classList.add('fits');
+  });
 }
 
 /**
@@ -454,6 +463,10 @@ function detailsKey(i: number): string {
 function onToggle(event: Event): void {
   const d = event.target;
   if (!(d instanceof HTMLDetailsElement)) return;
+  if (d.classList.contains('fits') && d.open) {
+    d.open = false;
+    return;
+  }
   const all = Array.from(document.querySelectorAll('#app details'));
   openDetails.set(detailsKey(all.indexOf(d)), d.open);
 }

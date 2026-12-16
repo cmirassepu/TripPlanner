@@ -589,7 +589,7 @@ function timelineBody(state: AppState, plan: TripPayload, tripId: string, day: D
   }
   if (!nowShown && schedule.stops.length) rows.push(nowLine(now!));
 
-  return `${intro ? `<p class="intro">${esc(intro)}</p>` : ''}
+  return `${intro ? clamped(intro, 'intro') : ''}
     ${dayMapFigure(state, plan, day)}
     ${deadlinePanel(plan, day, schedule, now)}
     ${dayAudio(state, plan, day)}
@@ -598,12 +598,16 @@ function timelineBody(state: AppState, plan: TripPayload, tripId: string, day: D
 
 /** La audioguía del día, plegada: en la línea de tiempo sólo ocupa una línea hasta que se abre. */
 function dayAudio(state: AppState, plan: TripPayload, day: Day): string {
-  const tracks = audioOfDay(plan, day.id);
-  if (!tracks.length) return '';
-  const minutes = tracks.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
-  return `<details class="fold"><summary>${ICONS.sound} Audio guide · ${tracks.length} chapter${tracks.length === 1 ? '' : 's'}${
-    minutes ? ` · ${minutes} min` : ''
-  }</summary>${audioList(state, tracks, "Today's chapters")}</details>`;
+  const fold = audioFold(state, audioOfDay(plan, day.id));
+  return fold ? `<div class="sects day">${fold}</div>` : '';
+}
+
+/**
+ * Un párrafo largo, cortado a tres líneas con «Read more»: así todas las
+ * páginas empiezan igual de altas. Si el texto cabe, la app esconde el botón.
+ */
+function clamped(text: string, cls: string): string {
+  return `<details class="clamp"><summary><p class="${cls}">${esc(text)}</p><span class="more"></span></summary></details>`;
 }
 
 const nowLine = (now: number) => `<li class="nowline">Now · ${esc(formatClock(now))}</li>`;
@@ -1329,7 +1333,7 @@ const goodToKnow = (items: string[]): string =>
  * archivo no está en el teléfono se ve apagado, y al pie se dice dónde se
  * cargan: el audio va aparte del archivo de viaje.
  */
-function audioList(state: AppState, tracks: AudioTrack[], heading: string): string {
+function audioFold(state: AppState, tracks: AudioTrack[]): string {
   if (!tracks.length) return '';
   const rows = tracks
     .map((t) => {
@@ -1341,9 +1345,16 @@ function audioList(state: AppState, tracks: AudioTrack[], heading: string): stri
     })
     .join('');
   const missing = tracks.some((t) => !state.audioFiles.has(t.file));
-  return `<div class="panel audio"><p class="eyebrow a">${ICONS.sound} ${esc(heading)}</p><ul>${rows}</ul>${
-    missing ? `<p class="meta">Some audio is not on this phone yet: load it in <a href="#/settings">Settings › Audio guide</a>.</p>` : ''
-  }</div>`;
+  const minutes = tracks.reduce((sum, t) => sum + (t.minutes ?? 0), 0);
+  // Plegada, dice si suena algo de aquí; si no, lo que dura entera.
+  const playing = tracks.some((t) => state.audioNow === t.file);
+  return fold(
+    'Audio guide',
+    `<div class="audio"><ul>${rows}</ul>${
+      missing ? `<p class="meta">Some audio is not on this phone yet: load it in <a href="#/settings">Settings › Audio guide</a>.</p>` : ''
+    }</div>`,
+    { count: tracks.length, sum: playing ? 'Playing now' : minutes ? `${minutes} min` : undefined },
+  );
 }
 
 /**
@@ -1426,12 +1437,12 @@ export function hotelScreen(state: AppState): string {
     <p class="meta">${nights} night${nights === 1 ? '' : 's'} · ${esc(niceDate(stay.from))} → ${esc(niceDate(stay.to))}${
       tonight ? ` · tonight is night ${tonight} of ${nights}` : ''
     }</p>
-    ${notes.map((n) => `<p class="lead">${esc(n)}</p>`).join('')}
+    ${notes.length ? clamped(notes.join(' '), 'lead') : ''}
     ${taxi}
     ${buttons ? `<div class="btns">${buttons}</div>` : ''}
     ${stay.confirmation ? `<dl class="facts"><dt>Confirmation</dt><dd>${esc(stay.confirmation)}</dd></dl>` : ''}
-    ${place ? audioList(state, audioOfPlace(plan, place.id), 'Audio guide') : ''}
     <div class="sects">
+      ${place ? audioFold(state, audioOfPlace(plan, place.id)) : ''}
       ${stayRoutes(plan, stay, lang)}
       ${tipsFold(place?.tips, lang)}
       ${goodToKnow(facts)}
@@ -1506,15 +1517,14 @@ export function stopScreen(state: AppState): string {
       (w.getThere && pick(w.getThere.summary, lang)) ??
       (nextW?.getThere && pick(nextW.getThere.summary, lang) ? `Next: ${pick(nextW.getThere.summary, lang)}` : undefined),
   });
-  const audio = audioList(state, audioOfPlace(plan, w.place), 'Audio guide');
+  const audio = audioFold(state, audioOfPlace(plan, w.place));
 
   return `<div class="screen place" ${areaStyle(areaColor(plan, stay?.area))}>${back}
     ${placeDetail(place, day, lang, stay?.area, {
       under: `<p class="meta">${esc(when)}${esc(travel)}</p>${anchor}${conflict}`,
       notes: w.notes ?? [],
-      after: `${audio}${
-        choices ? `<div class="section options"><h2>Pick by mood</h2></div><ul class="spots">${choices}</ul>` : ''
-      }`,
+      after: choices ? `<div class="section options"><h2>Pick by mood</h2></div><ul class="spots">${choices}</ul>` : '',
+      audio,
       around,
       nearby: nearbySection(plan, route.tripId, day, place),
     })}</div>`;
@@ -1540,7 +1550,8 @@ export function placeScreen(state: AppState): string {
     ${placeDetail(place, day, plan.primaryLanguage, stay?.area, {
       under: '',
       notes: [],
-      after: audioList(state, audioOfPlace(plan, place.id), 'Audio guide'),
+      after: '',
+      audio: audioFold(state, audioOfPlace(plan, place.id)),
       around: '',
       nearby: nearbySection(plan, route.tripId, day, place),
     })}</div>`;
@@ -1567,9 +1578,9 @@ function placeDetail(
   area: string | null | undefined,
   /**
    * `under`: la línea del cuándo. `after`: lo que va abierto tras los datos
-   * (la audioguía, las opciones de una comida). `around` y `nearby`: sus pliegues.
+   * (las opciones de una comida). `audio`, `around` y `nearby`: sus pliegues.
    */
-  extra: { under: string; notes: Note[]; after: string; around: string; nearby: string },
+  extra: { under: string; notes: Note[]; after: string; audio: string; around: string; nearby: string },
 ): string {
   const photos = photosOf(place);
   const hero = photos[0] ? heroFigure(photos[0], lang) : '';
@@ -1625,11 +1636,12 @@ function placeDetail(
     ${place.nameLocal && place.nameLocal !== place.name ? `<p class="meta">${esc(place.nameLocal)}</p>` : ''}
     ${extra.under}
     ${warnings}
-    ${about ? `<p class="lead">${esc(about)}</p>` : ''}
+    ${about ? clamped(about, 'lead') : ''}
     ${buttons ? `<div class="btns">${buttons}</div>` : ''}
     ${placeFacts(place, day, lang)}
     ${extra.after}
     <div class="sects">
+      ${extra.audio}
       ${extra.around}
       ${fold(story ? 'The story' : 'More photos', article, { sum: readSum })}
       ${tipsFold(place.tips, lang)}

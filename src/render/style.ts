@@ -104,8 +104,8 @@ p{margin:0}
 /* al bajar por un día, el botón de volver se queda en la flecha y deja sitio a la etiqueta del día */
 .where{flex:1;min-width:0;min-height:40px;padding:0 .4rem;border:1px solid var(--line);border-radius:2rem;display:flex;flex-direction:column;justify-content:center;align-items:center;line-height:1.2;color:var(--ink);opacity:0;pointer-events:none;transition:opacity .2s,box-shadow .2s}
 .where span{max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.where .d{font-size:.62rem;font-weight:700;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
-.where .a{font-size:.84rem;font-weight:700}
+.where .d{font-size:.72rem;font-weight:700;letter-spacing:.03em;color:var(--a-ink)}
+.where .a{font-size:.95rem;font-weight:800;color:var(--ink)}
 .scrolled .where{opacity:1;pointer-events:auto}
 .back .short{max-width:0;overflow:hidden;white-space:nowrap;transition:max-width .2s}
 .scrolled .bar.day .back .lbl{max-width:0}
@@ -113,7 +113,7 @@ p{margin:0}
 /* En un día o una parada, al bajar, los tres controles se funden en una sola
    pastilla: así el texto de debajo no asoma entre ellos. */
 .bar.day{margin:0 -.4rem;padding:.5rem .4rem calc(.5rem - 2px);border:1px solid transparent;border-radius:2rem;transition:background-color .2s,border-color .2s,box-shadow .2s}
-.scrolled .bar.day{pointer-events:auto;background:color-mix(in srgb,var(--bg) 88%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border-color:var(--line);box-shadow:0 3px 14px rgba(30,28,24,.12)}
+.scrolled .bar.day{pointer-events:auto;background:color-mix(in srgb,var(--bg) 97%,transparent);-webkit-backdrop-filter:blur(14px) saturate(1.2);backdrop-filter:blur(14px) saturate(1.2);border-color:var(--line);box-shadow:0 3px 14px rgba(30,28,24,.12)}
 .scrolled .bar.day .back,.scrolled .bar.day .where,.scrolled .bar.day .chip{border-color:transparent;background:transparent;box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
 .back svg{width:18px;height:18px;flex:none}
 .arrows{display:flex;gap:.4rem}

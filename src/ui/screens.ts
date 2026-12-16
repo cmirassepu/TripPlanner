@@ -513,10 +513,9 @@ function backLink(href: string, label: string): string {
  * se está, para no confundirse de día leyendo. Tocarla sube arriba.
  */
 function whereLabel(plan: TripPayload, day: Day, area: string | null | undefined): string {
-  const when = `Day ${plan.days.indexOf(day) + 1} · ${niceDate(day.date)}`;
-  return `<button class="where glass" data-act="top"><span class="d">${esc(when)}</span>${
-    area ? `<span class="a">${esc(area)}</span>` : ''
-  }</button>`;
+  // La fecha manda, grande y oscura: es lo que se busca al mirar arriba.
+  const sub = [`Day ${plan.days.indexOf(day) + 1}`, area].filter(Boolean).join(' · ');
+  return `<button class="where glass" data-act="top"><span class="a">${esc(niceDate(day.date))}</span><span class="d">${esc(sub)}</span></button>`;
 }
 
 /** Radio y tope de la lista de «cerca de aquí» de un sitio. */

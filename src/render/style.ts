@@ -80,8 +80,16 @@ body{padding:0}
  * de la hora y la batería: una franja del color del fondo lo tapa. Sólo se
  * quita con la portada a la vista, arriba del todo.
  */
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-top);background:var(--bg);z-index:25;pointer-events:none}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-top);background:var(--bg);z-index:2;pointer-events:none}
 html:not(.scrolled):has(#app .cover) body::before{display:none}
+/*
+ * Al bajar, la franja crece hasta la mitad de la barra de arriba (y, en un
+ * día, hasta la mitad de las pestañas): así nada asoma por los huecos entre la
+ * barra y las pestañas ni se ve un título cortado por detrás. Va por debajo de
+ * la barra (z 3) y de las pestañas (z 2, después en el documento).
+ */
+html.scrolled body::before{height:calc(var(--safe-top) + 2rem)}
+html.scrolled:has(#app .tabs) body::before{height:calc(var(--safe-top) + 1rem + 40px + 1.6rem)}
 button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer;text-align:left}
 a{color:inherit}
 img{display:block;max-width:100%}

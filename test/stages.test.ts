@@ -6,7 +6,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import type { Day, Stay, TripPayload } from '../src/model/types.ts';
 import type { AppState } from '../src/ui/state.ts';
-import { tripStages, tripScreen, dayScreen } from '../src/ui/screens.ts';
+import { tripStages, tripScreen, dayScreen, bookingsScreen } from '../src/ui/screens.ts';
 
 const stay = (id: string, area: string, from: string, to: string): Stay =>
   ({ id, name: `Hotel ${id}`, area, from, to }) as Stay;
@@ -79,5 +79,24 @@ describe('etapas del viaje', () => {
       clock: {},
     } as unknown as AppState;
     assert.match(dayScreen(state), /href="#\/trip\/t\/bookings"[^>]*>.*All bookings/s);
+  });
+
+  test('«All bookings» esconde lo ya pasado y un botón lo enseña', () => {
+    const at = (showPast: boolean) =>
+      bookingsScreen({
+        route: { name: 'bookings', tripId: 't' },
+        plan,
+        storage: { installed: true },
+        clock: { date: '2030-03-12' },
+        showPast,
+      } as unknown as AppState);
+    // Pasadas: las estancias que acaban el 8 y el 11; la que se deja hoy, el 12, sigue.
+    const hidden = at(false);
+    assert.match(hidden, /2 past · 3 to come/);
+    assert.match(hidden, /Show past · 2/);
+    assert.ok(!hidden.includes('Hotel a<'));
+    const all = at(true);
+    assert.match(all, /Hide past/);
+    assert.equal((all.match(/class="bk-past"/g) ?? []).length, 2);
   });
 });

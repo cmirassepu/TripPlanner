@@ -941,18 +941,33 @@ export function bookingsScreen(state: AppState): string {
   if (!plan || route.name !== 'bookings') return NOT_FOUND;
 
   // Con fecha y HTML, para ordenar juntas las reservas, los hoteles y los pases.
+  // `until` es el último día en que sirve: el hotel, hasta el día de salida.
   const cards = [
-    ...[
-      ...(plan.bookings ?? []).map((b) => cardOfBooking(plan, b)),
-      ...plan.stays.map((st) => cardOfStay(plan, route.tripId, st)),
-    ].map((c) => ({ date: c.date, html: bookingCard(c) })),
-    ...(plan.passes ?? []).map((p) => ({ date: p.date, html: passCard(plan, route.tripId, p) })),
+    ...(plan.bookings ?? []).map((b) => ({ date: b.date, until: b.date, html: bookingCard(cardOfBooking(plan, b)) })),
+    ...plan.stays.map((st) => ({ date: st.from, until: st.to, html: bookingCard(cardOfStay(plan, route.tripId, st)) })),
+    ...(plan.passes ?? []).map((p) => ({ date: p.date, until: p.date, html: passCard(plan, route.tripId, p) })),
   ].sort((x, y) => x.date.localeCompare(y.date));
+
+  // Lo que ya pasó se esconde para que lo que viene esté arriba; un botón lo trae de vuelta.
+  const todayIso = today(state.clock);
+  const past = cards.filter((c) => c.until < todayIso).length;
+  const shown = state.showPast ? cards : cards.filter((c) => c.until >= todayIso);
+  const toggle = past
+    ? `<div class="cl-top"><p class="meta">${past} past · ${cards.length - past} to come</p>
+      <button class="chip" data-act="toggle-past" aria-pressed="${state.showPast}">${
+        state.showPast ? 'Hide past' : `Show past · ${past}`
+      }</button></div>`
+    : '';
 
   // Se llega desde el viaje o desde las reservas de un día: «Back» vale para los dos.
   return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), 'Back')}</div>
     <h1>Bookings</h1>
-    ${cards.length ? cards.map((c) => c.html).join('') : '<p class="empty">No bookings yet.</p>'}
+    ${toggle}
+    ${
+      shown.length
+        ? shown.map((c) => (c.until < todayIso ? `<div class="bk-past">${c.html}</div>` : c.html)).join('')
+        : `<p class="empty">${cards.length ? 'All bookings are in the past.' : 'No bookings yet.'}</p>`
+    }
     ${insuranceSection(plan)}`;
 }
 

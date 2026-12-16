@@ -178,6 +178,8 @@ export interface AppState {
   money: { amount: string; side: 'local' | 'home' };
   /** Lo gastado en el viaje abierto. `null` hasta leerlo. */
   expenses: ExpenseState | null;
+  /** «All bookings» enseña también las ya pasadas. Vive en el teléfono (`localStorage`). */
+  showPast: boolean;
 }
 
 export function today(clock: SimulatedClock, real = new Date()): string {

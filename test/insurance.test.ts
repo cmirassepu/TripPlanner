@@ -52,7 +52,7 @@ describe('seguros', () => {
   });
 
   test('sale al final de «All bookings», con el teléfono para pulsar', () => {
-    const state = { route: { name: 'bookings', tripId: trip.tripId }, plan: withInsurance([travel]) } as unknown as AppState;
+    const state = { route: { name: 'bookings', tripId: trip.tripId }, plan: withInsurance([travel]), clock: {}, showPast: true } as unknown as AppState;
     const html = bookingsScreen(state);
     assert.ok(html.includes('<h2>Insurance</h2>'));
     assert.ok(html.includes('POL 123 456'));
@@ -61,7 +61,7 @@ describe('seguros', () => {
   });
 
   test('sin seguros, la página no cambia', () => {
-    const state = { route: { name: 'bookings', tripId: trip.tripId }, plan: trip.payload } as unknown as AppState;
+    const state = { route: { name: 'bookings', tripId: trip.tripId }, plan: trip.payload, clock: {}, showPast: true } as unknown as AppState;
     assert.ok(!bookingsScreen(state).includes('Insurance'));
   });
 

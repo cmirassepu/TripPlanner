@@ -80,7 +80,8 @@ describe('pases con QR', () => {
   });
 
   test('sale en «All bookings»', () => {
-    const html = bookingsScreen(stateAt({ name: 'bookings', tripId: trip.tripId }, withPasses([arrival])));
+    // El viaje de ejemplo ya pasó: se piden también las reservas pasadas.
+    const html = bookingsScreen({ ...stateAt({ name: 'bookings', tripId: trip.tripId }, withPasses([arrival])), showPast: true });
     assert.ok(html.includes('pass-card'));
   });
 

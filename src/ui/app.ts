@@ -46,6 +46,7 @@ import type { TripFile } from '../model/types.ts';
 import { validateFile } from '../validate/validate.ts';
 
 const CLOCK_KEY = 'guia-viaje:clock';
+const SHOW_PAST_KEY = 'guia-viaje:bookings-show-past';
 const SPIKE_KEY = 'guia-viaje:spike-started';
 const TEXT_SIZE_KEY = 'guia-viaje:text-size';
 
@@ -101,6 +102,7 @@ async function start(): Promise<void> {
     rateLoading: false,
     money: { amount: '', side: 'local' },
     expenses: null,
+    showPast: localStorage.getItem(SHOW_PAST_KEY) === '1',
   };
 
   initPlayer({
@@ -641,6 +643,11 @@ async function loadFile(picked: File): Promise<void> {
 
 async function act(action: string, el: HTMLElement): Promise<void> {
   switch (action) {
+    case 'toggle-past':
+      state.showPast = !state.showPast;
+      localStorage.setItem(SHOW_PAST_KEY, state.showPast ? '1' : '0');
+      render();
+      return;
     case 'now': {
       const target = nowHash();
       if (!target) return;

@@ -408,6 +408,8 @@ a.listrow{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:cent
 .drop svg{width:15px;height:15px}
 .cl-top{display:flex;align-items:center;justify-content:space-between;gap:.6rem}
 .cl-top .chip{padding:.4rem .8rem}
+/* Las reservas ya pasadas, cuando se piden, salen apagadas. */
+.bk-past{opacity:.55}
 .cl>.meta{margin:0}
 .grip{flex:none;width:2.6rem;align-self:stretch;display:grid;place-items:center;color:var(--muted);opacity:.55;touch-action:none;cursor:grab;-webkit-user-select:none;user-select:none}
 .grip svg{width:16px;height:16px}

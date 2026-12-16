@@ -42,6 +42,9 @@ Do not reopen these unless the user does.
   returns to the screen before. A floating *Now* button on every trip screen, shown
   only on days of the trip, opens today's plan at the "now" line; it hides when that
   line is already in view. The day's *Bookings* tab ends with a link to all bookings.
+- **Past bookings hide themselves.** *All bookings* shows only what has not ended
+  yet (a hotel counts until its check-out day); "Show past · N" brings the rest back,
+  dimmed. The choice is kept on the phone (`localStorage`), like "Hide done" in lists.
 - **Places belong to an area, not a day.** `Place.area` matches `Stay.area`. Keep each
   area's list curated (roughly 10 to 15 places), not everything in the guidebook.
 - **Meals are not fixed places.** A meal is a slot in the timeline pointing at a

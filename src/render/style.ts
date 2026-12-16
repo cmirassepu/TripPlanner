@@ -411,7 +411,7 @@ details.clamp:has(.intro){margin:0 0 1.1rem}
 #pull .ico svg{width:14px;height:14px}
 #pull.ready{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #pull.ready .ico{transform:rotate(-90deg)}
-#nowbtn{position:fixed;right:1rem;bottom:calc(1rem + var(--safe-bottom));z-index:14;width:52px;height:52px;border-radius:50%;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);color:var(--ink);display:grid;place-items:center;padding:0;box-shadow:0 4px 16px rgb(0 0 0/.12);cursor:pointer;background:color-mix(in srgb,var(--bg) 60%,transparent)}
+#nowbtn{position:fixed;right:1rem;bottom:calc(1rem + var(--safe-bottom));z-index:14;width:52px;height:52px;border-radius:50%;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);color:var(--ink);display:grid;place-items:center;padding:0;box-shadow:0 4px 16px rgb(0 0 0/.12);cursor:pointer;background:color-mix(in srgb,var(--bg) 30%,transparent);-webkit-backdrop-filter:blur(6px) saturate(1.3);backdrop-filter:blur(6px) saturate(1.3)}
 #nowbtn[hidden]{display:none}
 #nowbtn svg{width:24px;height:24px}
 body:has(#player:not([hidden])) #nowbtn{bottom:calc(6.5rem + var(--safe-bottom))}

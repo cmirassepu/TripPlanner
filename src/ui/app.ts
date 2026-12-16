@@ -205,7 +205,9 @@ async function registerWorker(): Promise<void> {
 let waiting: ServiceWorkerRegistration | null = null;
 
 async function maybeActivate(registration: ServiceWorkerRegistration): Promise<void> {
-  const todayIso = today(state.clock);
+  // La fecha de verdad, no la del reloj simulado: lo que se protege es el viaje
+  // real, y un reloj puesto para probar no debe dejar la app sin actualizar.
+  const todayIso = today({ date: null, time: null });
   const travelling = state.plans.some((p) => todayIso >= p.plan.startDate && todayIso <= p.plan.endDate);
 
   if (travelling) {

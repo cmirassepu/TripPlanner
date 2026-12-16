@@ -41,7 +41,7 @@ Do not reopen these unless the user does.
   area's colour, today with a big dot and a "Today" tag, the rest grey. Each hotel
   name links to its page.
 - **Money and "now" are reachable from anywhere.** At the top of any trip screen,
-  pulling further down opens *Money*; the same pull on *Money* (or its Back button)
+  pulling further down opens *Money* (a bubble fills as you pull; full, releasing goes); the same pull on *Money* (or its Back button)
   returns to the screen before. No haptic tick: the iOS switch trick was tried and did not vibrate in the
   installed app (iOS 27), so it was removed. A
   floating clock bubble (*Now*) on every trip screen, shown
@@ -99,6 +99,10 @@ Do not reopen these unless the user does.
   phones.
 - **On flight days the departure time leads.** The flight is a `departure` anchor at
   its departure time; the check-in cutoff is a note.
+- **The iOS status bar is opaque** (`apple-mobile-web-app-status-bar-style`
+  `default`, not `black-translucent`). With the translucent bar, iOS 26+ draws a blur
+  over the top of an installed web app that no CSS removes. iOS reads that tag when
+  the app is added to the home screen: changing it needs a remove and re-add.
 - **English only**, for the app's labels and for trip content. Validator messages,
   code comments and commit messages are in Spanish; keep writing those in Spanish.
 - **Photos are embedded in the trip file** as `data:image/...` URIs so they work

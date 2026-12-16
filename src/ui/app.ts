@@ -39,6 +39,7 @@ import {
   moneyScreen,
   hotelScreen,
   settingsScreen,
+  symbolOf,
   type SpikeView,
 } from './screens.ts';
 import { writeProbe, verifyRanges, probeInfo, deleteProbe } from '../spike/opfs.ts';
@@ -1199,14 +1200,21 @@ function movePull(y: number): void {
   const el = document.getElementById('pull');
   if (!el) return;
   const p = Math.max(0, Math.min(1, pull.dy / PULL));
-  el.hidden = p <= 0.15;
-  el.style.opacity = String(p);
-  el.style.transform = `translate(-50%, ${Math.round(p * 18)}px)`;
+  el.hidden = p <= 0.1;
+  el.style.opacity = String(Math.min(1, p * 2));
+  el.style.transform = `translate(-50%, ${Math.round(p * 24)}px) scale(${(0.7 + 0.3 * p).toFixed(3)})`;
+  (el.querySelector('.arc') as SVGCircleElement).style.strokeDashoffset = String(Math.round(100 * (1 - p)));
   const back = state.route.name === 'money';
+  const ico = el.querySelector('.ico')!;
+  const want = back ? 'back' : 'money';
+  if (ico.getAttribute('data-k') !== want) {
+    ico.setAttribute('data-k', want);
+    if (back) ico.innerHTML = ICONS.back;
+    else ico.textContent = symbolOf(state.plan?.currency ?? '');
+  }
+  el.setAttribute('aria-label', back ? 'Release to go back' : 'Release for Money');
   pull.ready = p >= 1;
   el.classList.toggle('ready', p >= 1);
-  el.querySelector('.txt')!.textContent =
-    p >= 1 ? (back ? 'Release to go back' : 'Release for Money') : back ? 'Pull to go back' : 'Pull for Money';
 }
 
 function endPull(): void {
@@ -1250,7 +1258,8 @@ function initFloating(): void {
   const pullEl = document.createElement('div');
   pullEl.id = 'pull';
   pullEl.hidden = true;
-  pullEl.innerHTML = `<span class="ico">${ICONS.chev}</span><span class="txt"></span>`;
+  // Un círculo que se va llenando mientras se tira; lleno, al soltar se va.
+  pullEl.innerHTML = `<svg viewBox="0 0 48 48" aria-hidden="true"><circle class="trk" cx="24" cy="24" r="21"/><circle class="arc" cx="24" cy="24" r="21" pathLength="100"/></svg><span class="ico"></span>`;
   const nowEl = document.createElement('button');
   nowEl.id = 'nowbtn';
   nowEl.hidden = true;

@@ -75,12 +75,14 @@ export const APP_STYLE = `
 body{padding:0}
 #app{padding:calc(.5rem + var(--safe-top)) 1rem calc(4rem + var(--safe-bottom));max-width:30rem;margin-inline:auto}
 /*
- * La barra de estado de iOS es transparente (black-translucent) para que la
- * portada del viaje llegue hasta arriba. Al bajar, el texto pasaría por detrás
- * de la hora y la batería: una franja del color del fondo lo tapa. Sólo se
- * quita con la portada a la vista, arriba del todo.
+ * Una franja opaca, del color del fondo y de lado a lado, pegada arriba. Con
+ * la barra de estado opaca de iOS (el estilo «default» de index.html) mide
+ * 12px: iOS 26+ toma ese borde liso como el color de arriba y no difumina lo
+ * que pasa por debajo. En las instalaciones antiguas, con la barra
+ * transparente, cubre además el hueco de la hora y la batería. Sólo se quita
+ * con la portada a la vista, arriba del todo.
  */
-body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-top);background:var(--bg);z-index:2;pointer-events:none}
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:max(12px,var(--safe-top));background:var(--bg);z-index:2;pointer-events:none}
 html:not(.scrolled):has(#app .cover) body::before{display:none}
 /*
  * Al bajar, la franja crece hasta la mitad de la barra de arriba (y, en un
@@ -413,12 +415,17 @@ details.clamp:has(.intro){margin:0 0 1.1rem}
 .has-audio svg{width:14px;height:14px}
 #player{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--card);border-top:1px solid var(--line);padding:.5rem .8rem calc(.5rem + var(--safe-bottom));box-shadow:0 -6px 20px rgb(0 0 0/.08)}
 #player[hidden]{display:none}
-#pull{position:fixed;top:calc(var(--safe-top) + .6rem);left:50%;transform:translate(-50%,0);z-index:30;display:flex;align-items:center;gap:.4rem;padding:.45rem .9rem;border-radius:2rem;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 20px rgb(0 0 0/.12);font-weight:700;font-size:.85rem;pointer-events:none}
+/* El tirón: una burbuja que se llena con el dedo; llena, al soltar se va. */
+#pull{position:fixed;top:calc(var(--safe-top) + .7rem);left:50%;width:48px;height:48px;transform:translate(-50%,0) scale(.7);z-index:30;display:grid;place-items:center;border-radius:50%;background:var(--card);color:var(--ink);box-shadow:0 6px 20px rgb(0 0 0/.14);pointer-events:none;transition:background-color .15s,color .15s}
 #pull[hidden]{display:none}
-#pull .ico{display:grid;transform:rotate(90deg);transition:transform .15s}
-#pull .ico svg{width:14px;height:14px}
-#pull.ready{background:var(--ink);color:var(--bg);border-color:var(--ink)}
-#pull.ready .ico{transform:rotate(-90deg)}
+#pull svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg)}
+#pull circle{fill:none;stroke-width:3}
+#pull .trk{stroke:var(--line)}
+#pull .arc{stroke:var(--a);stroke-linecap:round;stroke-dasharray:100;stroke-dashoffset:100}
+#pull .ico{position:relative;display:grid;place-items:center;font-weight:800;font-size:1.15rem;line-height:1}
+#pull .ico svg{position:static;width:20px;height:20px;transform:none}
+#pull.ready{background:var(--a);color:#fff}
+#pull.ready .trk,#pull.ready .arc{stroke:var(--a)}
 #nowbtn{position:fixed;right:1rem;bottom:calc(1rem + var(--safe-bottom));z-index:14;width:52px;height:52px;border-radius:50%;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);color:var(--ink);display:grid;place-items:center;padding:0;box-shadow:0 4px 16px rgb(0 0 0/.12);cursor:pointer;background:color-mix(in srgb,var(--bg) 30%,transparent);-webkit-backdrop-filter:blur(6px) saturate(1.3);backdrop-filter:blur(6px) saturate(1.3)}
 #nowbtn[hidden]{display:none}
 #nowbtn svg{width:24px;height:24px}

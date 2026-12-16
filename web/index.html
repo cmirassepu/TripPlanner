@@ -8,7 +8,10 @@
 <!-- §12.1 — sin esto, «Añadir a pantalla de inicio» abre una pestaña normal
      y se pierde la exención del borrado a los 7 días. -->
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<!-- Barra de estado opaca: con «black-translucent», iOS 26+ pinta encima un
+     difuminado que la página no puede quitar. iOS lee esto al añadir la app a
+     la pantalla de inicio, así que un cambio pide quitarla y volver a añadirla. -->
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Trip">
 <meta name="theme-color" content="#FDFBF7">
 

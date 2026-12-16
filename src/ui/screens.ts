@@ -1175,7 +1175,7 @@ export function listScreen(state: AppState): string {
 /* ── Dinero ──────────────────────────────────────────────────────────── */
 
 /** «฿», «€»: el símbolo corto de una moneda, o su código si no tiene. */
-function symbolOf(currency: string): string {
+export function symbolOf(currency: string): string {
   try {
     const parts = new Intl.NumberFormat('en', { style: 'currency', currency, currencyDisplay: 'narrowSymbol' }).formatToParts(0);
     return parts.find((p) => p.type === 'currency')?.value ?? currency;

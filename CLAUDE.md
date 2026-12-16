@@ -36,7 +36,10 @@ Do not reopen these unless the user does.
   *Bookings* sit side by side at the top; below, *Itinerary* groups the days by
   stage: stays in a row in the same area are one stage (one night somewhere else
   in the same area, in the middle, does not split it), and the hotel is a line
-  inside the stage, not its name. A day with no stay (a flight day) goes with the stage before it.
+  inside the stage, not its name. A day with no stay (a flight day) goes with the stage before it. Every stage is open, with all
+  its days hanging from one vertical line through the whole trip: past days in the
+  area's colour, today with a big dot and a "Today" tag, the rest grey. Each hotel
+  name links to its page.
 - **Money and "now" are reachable from anywhere.** At the top of any trip screen,
   pulling further down opens *Money*; the same pull on *Money* (or its Back button)
   returns to the screen before; passing the threshold gives a haptic tick (iOS 18+). A

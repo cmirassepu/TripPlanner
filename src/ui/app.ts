@@ -1203,8 +1203,6 @@ function movePull(y: number): void {
   el.style.opacity = String(p);
   el.style.transform = `translate(-50%, ${Math.round(p * 18)}px)`;
   const back = state.route.name === 'money';
-  // Un toque en la mano al pasar el umbral, como el «tirar para recargar» de iOS.
-  if (p >= 1 && !pull.ready) haptic();
   pull.ready = p >= 1;
   el.classList.toggle('ready', p >= 1);
   el.querySelector('.txt')!.textContent =
@@ -1235,7 +1233,7 @@ function haptic(): void {
   input.type = 'checkbox';
   input.setAttribute('switch', '');
   label.append(input);
-  document.body.append(label);
+  document.head.append(label);
   label.click();
   label.remove();
 }
@@ -1245,6 +1243,9 @@ function finishPull(): boolean {
   const went = !!pull && pull.dy >= PULL && window.scrollY <= 0;
   endPull();
   if (!went) return false;
+  // El toque va al soltar: iOS sólo deja dar la vibración en un gesto que
+  // cuenta como pulsación (`touchend`), no a mitad de arrastrar (`touchmove`).
+  haptic();
   if (state.route.name === 'money') {
     if (trail.length >= 2) history.back();
     else location.hash = routeHash({ name: 'trip', tripId: state.route.tripId });

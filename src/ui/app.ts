@@ -357,6 +357,8 @@ function onScroll(): void {
 /** Un enlace hacia delante: su destino empieza arriba aunque se haya visitado antes. */
 function forward(hash: string): void {
   scrollByHash.delete(hash);
+  // Y con todo plegado: lo que se abrió la última vez no se recuerda.
+  for (const key of [...openDetails.keys()]) if (key.startsWith(`${hash}#`)) openDetails.delete(key);
 }
 
 /** Lo último pintado, para que el repintado del reloj no toque nada si nada cambió. */

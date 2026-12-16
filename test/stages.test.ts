@@ -100,3 +100,43 @@ describe('etapas del viaje', () => {
     assert.equal((all.match(/class="bk-past"/g) ?? []).length, 2);
   });
 });
+
+/* Las páginas de detalle: arriba lo de actuar, abajo los pliegues en un orden fijo. */
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import type { TripFile } from '../src/model/types.ts';
+import { stopScreen, placeScreen, hotelScreen } from '../src/ui/screens.ts';
+
+const sevilla: TripFile = JSON.parse(
+  readFileSync(fileURLToPath(new URL('../Prep Docs/sevilla-test.trip.json', import.meta.url)), 'utf8'),
+);
+const ORDER = ['Getting around', 'The story', 'More photos', 'Tips and tricks', 'Good to know', 'Nearby'];
+const folds = (html: string) => [...html.matchAll(/<span class="st">([^<]+?)(?: <span|<\/span>)/g)].map((m) => m[1]);
+
+describe('páginas de detalle', () => {
+  const plan = sevilla.payload;
+  const tripId = sevilla.tripId;
+  const st = (route: AppState['route']) =>
+    ({ route, plan, storage: { installed: true }, clock: {}, audioFiles: new Set(), audioNow: null }) as unknown as AppState;
+
+  test('parada, sitio y hotel: las secciones plegadas siempre en el mismo orden', () => {
+    const pages: string[] = [];
+    for (const day of plan.days) {
+      for (const w of day.waypoints) {
+        pages.push(stopScreen(st({ name: 'stop', tripId, dayId: day.id, waypointId: w.id })));
+        pages.push(placeScreen(st({ name: 'place', tripId, dayId: day.id, placeId: w.place })));
+      }
+    }
+    for (const stay of plan.stays) pages.push(hotelScreen(st({ name: 'hotel', tripId, stayId: stay.id })));
+    let seen = 0;
+    for (const html of pages) {
+      const titles = folds(html);
+      seen += titles.length;
+      const idx = titles.map((t) => ORDER.indexOf(t));
+      assert.ok(idx.every((i) => i >= 0), `sección desconocida: ${titles.join(', ')}`);
+      assert.deepEqual(idx, [...idx].sort((a, b) => a - b), `fuera de orden: ${titles.join(', ')}`);
+      assert.ok(!/<details class="sect" open/.test(html), 'todo empieza plegado');
+    }
+    assert.ok(seen > 0, 'el ejemplo tiene secciones plegadas');
+  });
+});

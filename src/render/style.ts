@@ -345,6 +345,25 @@ details.route:not([open])>summary .sum{font-weight:500;color:var(--muted);font-s
 .track[disabled]{opacity:.5;cursor:default}
 .track[disabled] .pl{background:var(--line);color:var(--muted)}
 .fold{margin:.8rem 0}
+/* Las secciones plegadas del final de una página: una lista de líneas, cada una se abre en su sitio. */
+.sects{margin:1.4rem 0 .5rem;border-bottom:1px solid var(--line)}
+.sect{border-top:1px solid var(--line)}
+.sect>summary{list-style:none;cursor:pointer;padding:.85rem 1.8rem .85rem 0;position:relative;display:grid;gap:.15rem}
+.sect>summary::-webkit-details-marker{display:none}
+.sect>summary::after{content:"";position:absolute;right:.35rem;top:1.15rem;width:.5rem;height:.5rem;border-right:2px solid var(--a-ink);border-bottom:2px solid var(--a-ink);transform:rotate(45deg);transition:transform .15s}
+.sect[open]>summary::after{transform:rotate(225deg);top:1.35rem}
+.sect .st{font-weight:700;font-size:1.05rem;color:var(--a-ink)}
+.sect .st .n{font-weight:600;font-size:.8rem;color:var(--muted);margin-left:.2rem}
+.sect .sum{font-size:.86rem;color:var(--muted);line-height:1.35}
+/* Abierta, el resumen ya está dentro: no se repite. */
+.sect[open]>summary .sum{display:none}
+.sect-body{padding:0 0 1rem}
+.sect-body>ul{margin:0;padding-left:1.1rem;font-size:.9rem}
+.sect-body>ul>li{margin:.4rem 0}
+.sect-body>ul a{color:var(--a-ink)}
+.sect-body .story{margin:0;padding-top:0;border-top:0}
+.sect-body .panel:first-child{margin-top:0}
+.sect-body>.group:first-child{margin-top:0}
 .fold>summary{display:flex;align-items:center;gap:.4rem;font-weight:700;font-size:.9rem;color:var(--a-ink);cursor:pointer;list-style:none;padding:.55rem .9rem;border:1px solid var(--line);border-radius:2rem;width:fit-content}
 .fold>summary::-webkit-details-marker{display:none}
 .fold>summary svg{width:16px;height:16px}

@@ -59,10 +59,17 @@ Do not reopen these unless the user does.
   stay. Public or shared transport first when it is sensible; taxi as an alternative.
 - **Tips belong to the place.** `Place.tips` is a short list of practical advice
   (tickets, scams, what to carry). Day-specific reminders stay as notes on the stop.
-- **The detail at the bottom of a page starts folded.** On stop, place and hotel
-  pages, "Getting here", "Getting to your next stop", "Tips and tricks" and "Good to
-  know" sit together at the end, all collapsed; a route still shows its one-line
-  summary when closed.
+- **Detail pages share one layout.** Stop, place and hotel pages show at the top,
+  open, only what is needed to act: photo and name, one "when" line (the time at a
+  stop, the nights at a hotel), warnings, the one-paragraph description, buttons
+  (Google Maps, Pin, Call; the taxi card at a hotel), key facts (open today, price;
+  the confirmation at a hotel), then the audio guide and, at a meal, "Pick by mood".
+  Below, folded, always in this order: *Getting around* (getting here and getting to
+  the next stop together; at a hotel every way in and out; closed it shows the route
+  summary), *The story*, *Tips and tricks*, *Good to know* (notes, facts, address,
+  phone, Wikipedia and website) and *Nearby*. On the day's *Places* tab, *Food &
+  snacks* and *Also around here* fold the same way. Every page opens folded: what
+  was opened is kept only for going back and for repaints, never on a fresh visit.
 - **Checklists are in the trip file; ticks are on the phone.** `payload.checklists`
   holds the lists (`inApp: false` = kept as a record, not shown; `reset: "stay"` =
   ticks start fresh at each hotel check-out). Ticks and items added in the app are

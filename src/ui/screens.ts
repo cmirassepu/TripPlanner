@@ -548,9 +548,13 @@ function nearbySection(plan: TripPayload, tripId: string, day: Day, place: Place
   const hotel = stay?.place && stay.place !== place.id ? plan.places[stay.place] : undefined;
   const hotelAway = hotel?.coords ? formatDistance(haversine(from, hotel.coords)) : null;
 
-  return `<div class="section"><h2>Nearby</h2><span class="meta">${hotelAway ? `hotel ${esc(hotelAway)}` : 'in a straight line'}</span></div>
-    ${see ? `<p class="group">See &amp; do</p><ul class="spots">${see}</ul>` : ''}
-    ${eat ? `<p class="group">Eat &amp; drink</p><ul class="spots">${eat}</ul>` : ''}`;
+  const count = (see.match(/<li/g) ?? []).length + (eat.match(/<li/g) ?? []).length;
+  return fold(
+    'Nearby',
+    `${see ? `<p class="group">See &amp; do</p><ul class="spots">${see}</ul>` : ''}
+    ${eat ? `<p class="group">Eat &amp; drink</p><ul class="spots">${eat}</ul>` : ''}`,
+    { count, sum: hotelAway ? `In a straight line · hotel ${hotelAway}` : 'In a straight line' },
+  );
 }
 
 /** Las flechas de anterior y siguiente. Hacen lo mismo que deslizar el dedo. */
@@ -835,10 +839,15 @@ function placesBody(state: AppState, plan: TripPayload, tripId: string, day: Day
     : '';
 
   return `${sights.length ? `<div class="section"><h2>Today</h2><span class="meta">${sights.length} place${sights.length === 1 ? '' : 's'}</span></div><ul class="cards">${sights.join('')}</ul>` : ''}
-    ${meals.length ? `<div class="section"><h2>Food &amp; snacks</h2><span class="meta">by mood</span></div><ul class="meals">${meals.join('')}</ul>` : ''}
-    <div class="section"><h2>Also around here</h2><span class="meta">${esc(area ?? '')}</span></div>
-    <div class="filters">${chips}<span class="grow"></span>${fromWhere}</div>
-    ${near ? `<ul class="spots">${near}</ul>` : '<p class="empty">Nothing else listed for this area yet.</p>'}`;
+    <div class="sects">
+    ${meals.length ? fold('Food & snacks', `<ul class="meals">${meals.join('')}</ul>`, { sum: 'Pick by mood' }) : ''}
+    ${fold(
+      'Also around here',
+      `<div class="filters">${chips}<span class="grow"></span>${fromWhere}</div>
+      ${near ? `<ul class="spots">${near}</ul>` : '<p class="empty">Nothing else listed for this area yet.</p>'}`,
+      { sum: area ?? undefined },
+    )}
+    </div>`;
 }
 
 /* ── Reservas ────────────────────────────────────────────────────────── */
@@ -1292,20 +1301,28 @@ function directionsPanel(title: string, d: Directions | null | undefined, lang: 
   </div>`;
 }
 
-/** Los consejos del sitio, plegados como el resto de la letra pequeña. */
-function tipsPanel(tips: Localized[] | undefined, lang: string): string {
-  const items = (tips ?? []).map((t) => pick(t, lang)).filter((t): t is string => !!t);
-  if (!items.length) return '';
-  return `<details class="panel tips folded"><summary><span class="eyebrow a">Tips and tricks · ${items.length}</span></summary><ul>${items
-    .map((t) => `<li>${esc(t)}</li>`)
-    .join('')}</ul></details>`;
+/**
+ * Una sección plegada del final de una página. Todas iguales y en el mismo
+ * orden (Getting around, The story, Tips and tricks, Good to know, Nearby):
+ * cerradas ocupan una línea, con lo que cuentan o una línea de resumen.
+ */
+function fold(title: string, body: string, o: { count?: number; sum?: string } = {}): string {
+  if (!body) return '';
+  return `<details class="sect"><summary><span class="st">${esc(title)}${
+    o.count ? ` <span class="n">${o.count}</span>` : ''
+  }</span>${o.sum ? `<span class="sum">${esc(o.sum)}</span>` : ''}</summary><div class="sect-body">${body}</div></details>`;
 }
 
-/** «Good to know», plegado: notas del día y datos del sitio. */
+/** Los consejos del sitio. */
+function tipsFold(tips: Localized[] | undefined, lang: string): string {
+  const items = (tips ?? []).map((t) => pick(t, lang)).filter((t): t is string => !!t);
+  if (!items.length) return '';
+  return fold('Tips and tricks', `<ul>${items.map((t) => `<li>${esc(t)}</li>`).join('')}</ul>`, { count: items.length });
+}
+
+/** «Good to know»: notas del día, datos del sitio, dirección, teléfono y enlaces. */
 const goodToKnow = (items: string[]): string =>
-  items.length
-    ? `<details class="panel folded"><summary><span class="eyebrow a">Good to know · ${items.length}</span></summary><ul>${items.join('')}</ul></details>`
-    : '';
+  items.length ? fold('Good to know', `<ul>${items.join('')}</ul>`, { count: items.length }) : '';
 
 /**
  * Los capítulos de la audioguía como botones de reproducir. Un capítulo cuyo
@@ -1352,10 +1369,11 @@ function stayRoutes(plan: TripPayload, stay: Stay, lang: string): string {
     });
   }
   if (!found.length) return '';
-  // Todas plegadas: el título y la línea de resumen ya dicen lo esencial.
-  return `<div class="section"><h2>Getting here and away</h2></div>${found
-    .map((f) => directionsPanel(f.title, f.d, lang, 'closed'))
-    .join('')}`;
+  // Dentro, cada trayecto plegado: el título y la línea de resumen ya dicen lo esencial.
+  return fold('Getting around', found.map((f) => directionsPanel(f.title, f.d, lang, 'closed')).join(''), {
+    count: found.length,
+    sum: 'Every way in and out of this hotel',
+  });
 }
 
 const shortDay = (iso: string): string =>
@@ -1392,13 +1410,12 @@ export function hotelScreen(state: AppState): string {
         .map((l) => `<p class="thai">${esc(l)}</p>`)
         .join('')}</div>`
     : '';
-  const phone = place?.contact?.phone;
-  const buttons = [
-    place ? mapButtons(place) : '',
-    phone ? `<a class="btn ghost" href="tel:${esc(dial(phone))}">${ICONS.phone} ${esc(phone)}</a>` : '',
-  ].join('');
+  const buttons = place ? actionButtons(place) : '';
   const notes = [pick(stay.notes, lang), pick(place?.deep, lang)].filter((s): s is string => !!s);
-  const facts = (place?.facts ?? []).map((f) => `<li>${esc(pick(f.text, lang) ?? '')}</li>`);
+  const facts = [
+    ...(place?.facts ?? []).map((f) => `<li>${esc(pick(f.text, lang) ?? '')}</li>`),
+    ...(place ? contactItems(place, lang) : []),
+  ];
 
   return `<div class="screen place" ${areaStyle(areaColor(plan, stay.area))}>
     <div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), 'Back')}<span class="eyebrow a">Hotel${
@@ -1406,20 +1423,20 @@ export function hotelScreen(state: AppState): string {
     }</span></div>
     ${hero}
     <h1>${esc(stay.name)}</h1>
-    ${place?.address ? `<p class="meta">${esc(place.address)}</p>` : ''}
+    <p class="meta">${nights} night${nights === 1 ? '' : 's'} · ${esc(niceDate(stay.from))} → ${esc(niceDate(stay.to))}${
+      tonight ? ` · tonight is night ${tonight} of ${nights}` : ''
+    }</p>
+    ${notes.map((n) => `<p class="lead">${esc(n)}</p>`).join('')}
     ${taxi}
     ${buttons ? `<div class="btns">${buttons}</div>` : ''}
-    <dl class="facts">
-      <dt>Stay</dt><dd>${esc(niceDate(stay.from))} → ${esc(niceDate(stay.to))} · ${nights} night${nights === 1 ? '' : 's'}</dd>
-      ${tonight ? `<dt>Tonight</dt><dd>Night ${tonight} of ${nights}</dd>` : ''}
-      ${stay.confirmation ? `<dt>Confirmation</dt><dd>${esc(stay.confirmation)}</dd>` : ''}
-    </dl>
-    ${notes.map((n) => `<p class="lead">${esc(n)}</p>`).join('')}
+    ${stay.confirmation ? `<dl class="facts"><dt>Confirmation</dt><dd>${esc(stay.confirmation)}</dd></dl>` : ''}
     ${place ? audioList(state, audioOfPlace(plan, place.id), 'Audio guide') : ''}
-    ${stayRoutes(plan, stay, lang)}
-    ${tipsPanel(place?.tips, lang)}
-    ${goodToKnow(facts)}
-    ${place ? nearbySection(plan, route.tripId, daysOfStay(plan, stay)[0] ?? plan.days[0], place) : ''}
+    <div class="sects">
+      ${stayRoutes(plan, stay, lang)}
+      ${tipsFold(place?.tips, lang)}
+      ${goodToKnow(facts)}
+      ${place ? nearbySection(plan, route.tripId, daysOfStay(plan, stay)[0] ?? plan.days[0], place) : ''}
+    </div>
   </div>`;
 }
 
@@ -1479,10 +1496,16 @@ export function stopScreen(state: AppState): string {
   const prev = index > 0 ? plan.places[day.waypoints[index - 1].place] : undefined;
   const nextW = day.waypoints[index + 1];
   const nextPlace = nextW ? plan.places[nextW.place] : undefined;
-  const arriving = directionsPanel(`Getting here${prev ? ` · from ${prev.name}` : ''}`, w.getThere, lang, 'closed');
+  const arriving = directionsPanel(`Getting here${prev ? ` · from ${prev.name}` : ''}`, w.getThere, lang);
   const leaving = nextW
-    ? directionsPanel(`Getting to your next stop · ${nextPlace?.name ?? nextW.place}`, nextW.getThere, lang, 'closed')
+    ? directionsPanel(`Getting to your next stop · ${nextPlace?.name ?? nextW.place}`, nextW.getThere, lang)
     : '';
+  // Cerrado, enseña el resumen de cómo se llega; si no lo hay, el de cómo se sigue.
+  const around = fold('Getting around', arriving + leaving, {
+    sum:
+      (w.getThere && pick(w.getThere.summary, lang)) ??
+      (nextW?.getThere && pick(nextW.getThere.summary, lang) ? `Next: ${pick(nextW.getThere.summary, lang)}` : undefined),
+  });
   const audio = audioList(state, audioOfPlace(plan, w.place), 'Audio guide');
 
   return `<div class="screen place" ${areaStyle(areaColor(plan, stay?.area))}>${back}
@@ -1492,9 +1515,9 @@ export function stopScreen(state: AppState): string {
       after: `${audio}${
         choices ? `<div class="section options"><h2>Pick by mood</h2></div><ul class="spots">${choices}</ul>` : ''
       }`,
-      folds: `${arriving}${leaving}${tipsPanel(place.tips, lang)}`,
-    })}
-    ${nearbySection(plan, route.tripId, day, place)}</div>`;
+      around,
+      nearby: nearbySection(plan, route.tripId, day, place),
+    })}</div>`;
 }
 
 /** Un sitio de la zona que no está (o no sólo) en el plan de ese día. */
@@ -1518,9 +1541,9 @@ export function placeScreen(state: AppState): string {
       under: '',
       notes: [],
       after: audioList(state, audioOfPlace(plan, place.id), 'Audio guide'),
-      folds: tipsPanel(place.tips, plan.primaryLanguage),
-    })}
-    ${nearbySection(plan, route.tripId, day, place)}</div>`;
+      around: '',
+      nearby: nearbySection(plan, route.tripId, day, place),
+    })}</div>`;
 }
 
 function heroFigure(photo: Photo, lang: string): string {
@@ -1542,8 +1565,11 @@ function placeDetail(
   day: Day,
   lang: string,
   area: string | null | undefined,
-  /** `folds`: lo plegado que va junto a «Good to know», al final (cómo llegar, consejos). */
-  extra: { under: string; notes: Note[]; after: string; folds: string },
+  /**
+   * `under`: la línea del cuándo. `after`: lo que va abierto tras los datos
+   * (la audioguía, las opciones de una comida). `around` y `nearby`: sus pliegues.
+   */
+  extra: { under: string; notes: Note[]; after: string; around: string; nearby: string },
 ): string {
   const photos = photosOf(place);
   const hero = photos[0] ? heroFigure(photos[0], lang) : '';
@@ -1564,14 +1590,15 @@ function placeDetail(
     }</figcaption></figure>`;
   };
   let article = '';
+  let readSum = '';
   if (story) {
     const rest = photos.slice(1);
     const sections = storySections(story).map((s, i) => s + (rest[i] ? figure(rest[i]) : ''));
     // Si hay más fotos que secciones, las que quedan van al final.
     const tail = rest.slice(sections.length).map(figure).join('');
     // Los minutos de lectura sólo tienen sentido en una lectura larga.
-    const minutes = story.split(/\s+/).length >= 150 ? `<p class="meta">${readingMinutes(story)} min read</p>` : '';
-    article = `<article class="story">${minutes}${sections.join('')}${tail}</article>`;
+    readSum = story.split(/\s+/).length >= 150 ? `${readingMinutes(story)} min read` : '';
+    article = `<article class="story">${sections.join('')}${tail}</article>`;
   } else if (photos.length > 1) {
     article = `<article class="story">${photos.slice(1).map(figure).join('')}</article>`;
   }
@@ -1588,7 +1615,10 @@ function placeDetail(
               : ''
         }</li>`,
     ),
+    ...contactItems(place, lang),
+    ...(place.links?.guide ? [`<li>Rough Guide: ${esc(place.links.guide)}</li>`] : []),
   ];
+  const buttons = actionButtons(place);
 
   return `${hero}
     <h1>${esc(place.name)}</h1>
@@ -1596,13 +1626,16 @@ function placeDetail(
     ${extra.under}
     ${warnings}
     ${about ? `<p class="lead">${esc(about)}</p>` : ''}
-    ${extra.after}
+    ${buttons ? `<div class="btns">${buttons}</div>` : ''}
     ${placeFacts(place, day, lang)}
-    ${placeLinks(place, lang)}
-    ${article}
-    ${extra.folds}
-    ${goodToKnow(fineprint)}
-    ${place.links?.guide ? `<p class="meta">Rough Guide: ${esc(place.links.guide)}</p>` : ''}`;
+    ${extra.after}
+    <div class="sects">
+      ${extra.around}
+      ${fold(story ? 'The story' : 'More photos', article, { sum: readSum })}
+      ${tipsFold(place.tips, lang)}
+      ${goodToKnow(fineprint)}
+      ${extra.nearby}
+    </div>`;
 }
 
 /**
@@ -1646,22 +1679,31 @@ function mapButtons(place: Place): string {
   return btn(mapsUrl(place), 'Google Maps') + btn(pinUrl(place), 'Pin (offline)');
 }
 
+/** Lo que se pulsa para actuar: el mapa, el pin sin red y llamar. */
+function actionButtons(place: Place): string {
+  const phone = place.contact?.phone;
+  return (
+    mapButtons(place) +
+    (phone ? `<a class="btn ghost" href="tel:${esc(dial(phone))}">${ICONS.phone} Call</a>` : '')
+  );
+}
+
 /**
- * Los enlaces de fuera: mapa, Wikipedia y web oficial. Todos necesitan red; el
- * artículo de Wikipedia se puede guardar en su app para leerlo sin conexión.
+ * Para «Good to know»: la dirección, el teléfono y los enlaces de fuera
+ * (Wikipedia y la web oficial, que necesitan red).
  */
-function placeLinks(place: Place, lang: string): string {
+function contactItems(place: Place, lang: string): string[] {
   const https = (u: string | null | undefined): u is string => !!u && /^https:\/\//.test(u);
-  const btn = (url: string, icon: string, text: string) =>
-    `<a class="btn ghost" href="${esc(url)}" target="_blank" rel="noopener">${icon} ${text}</a>`;
+  const link = (url: string, text: string) => `<a href="${esc(url)}" target="_blank" rel="noopener">${text}</a>`;
   const wiki = pick(place.links?.wikipedia, lang);
   const site = place.links?.official ?? place.contact?.url;
-  const buttons = [
-    mapButtons(place),
-    https(wiki) ? btn(wiki, ICONS.ext, 'Wikipedia') : '',
-    https(site) ? btn(site, ICONS.ext, 'Website') : '',
-  ].join('');
-  return buttons ? `<div class="btns">${buttons}</div>` : '';
+  const phone = place.contact?.phone;
+  const links = [https(wiki) ? link(wiki, 'Wikipedia') : '', https(site) ? link(site, 'Website') : ''].filter(Boolean);
+  return [
+    place.address ? `<li>Address: ${esc(place.address)}${place.addressLocal ? `<br>${esc(place.addressLocal)}` : ''}</li>` : '',
+    phone ? `<li>Phone: <a href="tel:${esc(dial(phone))}">${esc(phone)}</a></li>` : '',
+    links.length ? `<li>${links.join(' · ')}</li>` : '',
+  ].filter(Boolean);
 }
 
 /** Los datos de consulta rápida. Una fila sólo sale si hay algo que decir. */
@@ -1688,11 +1730,6 @@ function placeFacts(place: Place, day: Day, lang: string): string {
     rows.push(`<dt>Price</dt><dd>${esc(parts.join(' · '))}</dd>`);
   }
   const costNote = pick(cost?.note, lang);
-
-  if (place.address) rows.push(`<dt>Address</dt><dd>${esc(place.address)}</dd>`);
-  if (place.addressLocal) rows.push(`<dt></dt><dd>${esc(place.addressLocal)}</dd>`);
-  const phone = place.contact?.phone;
-  if (phone) rows.push(`<dt>Phone</dt><dd><a href="tel:${esc(dial(phone))}">${esc(phone)}</a></dd>`);
 
   if (!rows.length && !costNote) return '';
   return `<dl class="facts">${rows.join('')}${costNote ? `<dt></dt><dd class="meta">${esc(costNote)}</dd>` : ''}</dl>`;

@@ -176,21 +176,32 @@ p{margin:0}
 .stay .hotel svg{width:14px;height:14px;flex:none;margin-top:.2em}
 .stay .pic .none{display:grid;place-items:center;width:100%;height:100%;color:var(--a-ink)}
 .stay .pic .none svg{width:26px;height:26px}
-.stay{display:grid;grid-template-columns:72px 1fr auto;gap:.9rem;align-items:center;padding:.6rem 0;cursor:pointer;list-style:none}
-.stay::-webkit-details-marker{display:none}
+.stay{display:grid;grid-template-columns:72px 1fr;gap:.9rem;align-items:center;padding:.6rem 0}
 /* El recorte redondo va en la foto, no en la caja: así el número asoma entero por la esquina. */
 .stay .pic{width:72px;height:72px;border-radius:1rem;background:var(--a-soft);position:relative}
 .stay .pic img{width:100%;height:100%;object-fit:cover;border-radius:1rem}
 .stay .n{position:absolute;left:-6px;bottom:-6px;width:24px;height:24px;border-radius:50%;background:var(--a);color:#fff;font-size:.75rem;font-weight:700;display:grid;place-items:center;border:2px solid var(--bg)}
 .stay h3{color:var(--a-ink)}
-.stay .open{width:28px;height:28px;display:grid;place-items:center;color:var(--muted);transition:transform .15s}
-.stay .open svg{width:16px;height:16px}
-details[open]>.stay .open{transform:rotate(90deg)}
-.days{list-style:none;margin:0 0 .5rem 52px;padding:0 0 0 1.2rem;border-left:2px solid var(--a-soft)}
-.days a{display:grid;grid-template-columns:3.4rem 1fr;gap:.6rem;padding:.4rem 0;text-decoration:none;align-items:baseline}
+.stay .hotel a{color:inherit;text-decoration-color:var(--line);text-underline-offset:2px}
+/*
+ * Los días, colgados de una sola línea vertical que recorre todo el viaje (la
+ * misma de los trayectos entre etapas): lo pasado va en el color de la zona,
+ * hoy lleva un punto grande y lo que viene, la línea gris.
+ */
+.days{list-style:none;margin:0 0 .3rem;padding:0}
+.days li{position:relative;padding-left:81px}
+.days li::before{content:"";position:absolute;left:35px;top:0;bottom:0;width:2px;background:var(--line)}
+.days li.past::before{background:var(--a)}
+.days li.is-today::before{background:linear-gradient(var(--a) 1.05rem,var(--line) 1.05rem)}
+.days li::after{content:"";position:absolute;left:31px;top:.72rem;width:10px;height:10px;border-radius:50%;background:var(--bg);border:2px solid var(--line);box-sizing:border-box}
+.days li.past::after{background:var(--a);border-color:var(--a)}
+.days li.is-today::after{left:28px;top:.6rem;width:16px;height:16px;background:var(--a);border:3px solid var(--bg);box-shadow:0 0 0 2px var(--a)}
+.days a{display:grid;grid-template-columns:3.4rem 1fr;gap:.6rem;padding:.45rem 0;text-decoration:none;align-items:baseline}
 .days .d{font-size:.78rem;font-weight:700;color:var(--a-ink);text-transform:uppercase;letter-spacing:.04em;line-height:1.3}
 .days .t{font-size:.92rem;line-height:1.3}
-.days a.is-today .t{font-weight:700}
+.days li.past .t,.days li.past .d{color:var(--muted)}
+.days li.is-today .t{font-weight:700}
+.days .tag{display:inline-block;margin-right:.4rem;padding:.05rem .45rem;border-radius:1rem;background:var(--a);color:#fff;font-size:.68rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;vertical-align:.1em}
 .leg{display:flex;align-items:center;padding:.1rem 0 .1rem 81px;position:relative}
 .leg::before{content:"";position:absolute;left:35px;top:-.4rem;bottom:-.4rem;border-left:2px dotted var(--line)}
 .leg .chip{color:var(--muted);font-weight:500}

@@ -394,34 +394,37 @@ export function tripScreen(state: AppState): string {
     .map((stage, i) => {
       const color = areaColor(plan, stage.area);
       const photo = stagePhoto(plan, stage);
-      // Sólo la etapa en curso empieza abierta; el resto, plegadas.
-      const open = stage.days.some((d) => d.date === todayIso);
       const nights = stage.stays.reduce((n, st) => n + Math.max(0, daysBetween(st.from, st.to)), 0);
-      const hotels = [...new Set(stage.stays.map((st) => st.name))].join(' · ');
+      // Cada hotel una vez, con enlace a su página.
+      const hotels = stage.stays
+        .filter((st, k, all) => all.findIndex((o) => o.name === st.name) === k)
+        .map((st) => `<a href="${esc(routeHash({ name: 'hotel', tripId, stayId: st.id }))}">${esc(st.name)}</a>`)
+        .join(' · ');
       const leg = (plan.bookings ?? []).find(
         (b) => b.date === stage.to && (b.kind === 'flight' || b.kind === 'transfer'),
       );
+      // Una línea de tiempo de todo el viaje: lo pasado, en color; hoy, marcado.
       const rows = stage.days
-        .map(
-          (d) => `<li><a href="${esc(routeHash({ name: 'day', tripId, dayId: d.id, tab: 'timeline' }))}" class="${
-            d.date === todayIso ? 'is-today' : ''
-          }"><span class="d">${esc(niceDate(d.date).replace(/ \w+$/, ''))}</span><span class="t">${esc(
+        .map((d) => {
+          const when = d.date < todayIso ? 'past' : d.date === todayIso ? 'is-today' : 'next';
+          return `<li class="${when}"><a href="${esc(routeHash({ name: 'day', tripId, dayId: d.id, tab: 'timeline' }))}"><span class="d">${esc(
+            niceDate(d.date).replace(/ \w+$/, ''),
+          )}</span><span class="t">${when === 'is-today' ? '<span class="tag">Today</span>' : ''}${esc(
             pick(d.title, lang) ?? d.id,
-          )}</span></a></li>`,
-        )
+          )}</span></a></li>`;
+        })
         .join('');
-      return `<details ${open ? 'open' : ''} ${areaStyle(color)}>
-        <summary class="stay">
+      return `<section class="stage" ${areaStyle(color)}>
+        <div class="stay">
           <span class="pic">${
             photo ? `<img src="${esc(small(photo))}" alt="">` : `<span class="none">${ICONS.pin}</span>`
           }<span class="n">${i + 1}</span></span>
           <span><h3>${esc(stage.area)}</h3>
             <p class="meta">${nights} night${nights === 1 ? '' : 's'} · ${esc(niceDate(stage.from))} → ${esc(niceDate(stage.to))}</p>
-            <p class="meta hotel">${ICONS.bed}${esc(hotels)}</p></span>
-          <span class="open">${ICONS.chev}</span>
-        </summary>
+            <p class="meta hotel">${ICONS.bed}<span>${hotels}</span></p></span>
+        </div>
         <ul class="days">${rows}</ul>
-      </details>
+      </section>
       ${
         leg
           ? `<div class="leg"><span class="chip">${legIcon(leg.kind, pick(leg.title, lang) ?? '')} ${esc(

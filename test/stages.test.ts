@@ -68,7 +68,17 @@ describe('etapas del viaje', () => {
     assert.ok(!html.includes('Where we stay'));
     assert.ok(html.includes('<h2>Itinerary</h2>'));
     assert.match(html, /class="hub">.*Money.*Bookings/s);
-    assert.equal((html.match(/<summary class="stay">/g) ?? []).length, 3);
+    assert.equal((html.match(/<section class="stage"/g) ?? []).length, 3);
+    assert.ok(!html.includes('<details'), 'el itinerario va desplegado');
+  });
+
+  test('el itinerario enseña todos los días, con lo pasado y hoy marcados', () => {
+    const state = { route: { name: 'trip', tripId: 't' }, plan, storage: { installed: true }, clock: { date: '2030-03-10' } } as unknown as AppState;
+    const html = tripScreen(state);
+    assert.equal((html.match(/<li class="(past|is-today|next)">/g) ?? []).length, 8);
+    assert.equal((html.match(/<li class="past">/g) ?? []).length, 3);
+    assert.equal((html.match(/<li class="is-today">/g) ?? []).length, 1);
+    assert.match(html, /<li class="is-today">.*?<span class="tag">Today<\/span>d3/s);
   });
 
   test('las reservas de un día llevan a todas las reservas', () => {

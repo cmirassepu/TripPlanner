@@ -1168,7 +1168,7 @@ void boot();
  */
 const PULL = 90;
 
-let pull: { y: number; dy: number } | null = null;
+let pull: { y: number; dy: number; ready: boolean } | null = null;
 
 function moneyHash(): string | null {
   const plan = state.plan;
@@ -1183,7 +1183,7 @@ function startPull(event: TouchEvent): void {
   if (document.querySelector('dialog[open]')) return;
   const from = event.target as Element | null;
   if (from?.closest?.('.grip, input, textarea, select, #player')) return;
-  pull = { y: event.touches[0].clientY, dy: 0 };
+  pull = { y: event.touches[0].clientY, dy: 0, ready: false };
 }
 
 function movePull(y: number): void {
@@ -1201,6 +1201,9 @@ function movePull(y: number): void {
   el.style.opacity = String(p);
   el.style.transform = `translate(-50%, ${Math.round(p * 18)}px)`;
   const back = state.route.name === 'money';
+  // Un toque en la mano al pasar el umbral, como el «tirar para recargar» de iOS.
+  if (p >= 1 && !pull.ready) haptic();
+  pull.ready = p >= 1;
   el.classList.toggle('ready', p >= 1);
   el.querySelector('.txt')!.textContent =
     p >= 1 ? (back ? 'Release to go back' : 'Release for Money') : back ? 'Pull to go back' : 'Pull for Money';
@@ -1210,6 +1213,29 @@ function endPull(): void {
   pull = null;
   const el = document.getElementById('pull');
   if (el) el.hidden = true;
+}
+
+/**
+ * Vibración corta. Android tiene `navigator.vibrate`; Safari no, pero desde
+ * iOS 18 un interruptor nativo (`<input type="checkbox" switch>`) da un toque
+ * al cambiar, también si se pulsa su etiqueta desde el código. En un iOS
+ * anterior no hace nada.
+ */
+function haptic(): void {
+  if (typeof navigator.vibrate === 'function') {
+    navigator.vibrate(12);
+    return;
+  }
+  const label = document.createElement('label');
+  label.setAttribute('aria-hidden', 'true');
+  label.style.display = 'none';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.setAttribute('switch', '');
+  label.append(input);
+  document.body.append(label);
+  label.click();
+  label.remove();
 }
 
 /** Al soltar: si se tiró lo bastante, abre «Money» o vuelve de ella. */
@@ -1253,7 +1279,8 @@ function initFloating(): void {
   nowEl.hidden = true;
   nowEl.dataset.act = 'now';
   nowEl.setAttribute('aria-label', 'Go to now in today’s plan');
-  nowEl.innerHTML = `${ICONS.clock}<span>Now</span>`;
+  nowEl.className = 'glass';
+  nowEl.innerHTML = ICONS.clock;
   document.body.append(pullEl, nowEl);
 }
 

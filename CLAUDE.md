@@ -39,7 +39,8 @@ Do not reopen these unless the user does.
   inside the stage, not its name. A day with no stay (a flight day) goes with the stage before it.
 - **Money and "now" are reachable from anywhere.** At the top of any trip screen,
   pulling further down opens *Money*; the same pull on *Money* (or its Back button)
-  returns to the screen before. A floating *Now* button on every trip screen, shown
+  returns to the screen before; passing the threshold gives a haptic tick (iOS 18+). A
+  floating clock bubble (*Now*) on every trip screen, shown
   only on days of the trip, opens today's plan at the "now" line; it hides when that
   line is already in view. The day's *Bookings* tab ends with a link to all bookings.
 - **Past bookings hide themselves.** *All bookings* shows only what has not ended

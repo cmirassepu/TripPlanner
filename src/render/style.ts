@@ -392,9 +392,9 @@ details.clamp:has(.intro){margin:0 0 1.1rem}
 #pull .ico svg{width:14px;height:14px}
 #pull.ready{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 #pull.ready .ico{transform:rotate(-90deg)}
-#nowbtn{position:fixed;right:1rem;bottom:calc(1rem + var(--safe-bottom));z-index:14;display:flex;align-items:center;gap:.35rem;padding:.65rem 1rem .65rem .8rem;border-radius:2rem;border:0;background:var(--ink);color:var(--bg);font:700 .9rem/1 inherit;box-shadow:0 6px 20px rgb(0 0 0/.2);cursor:pointer}
+#nowbtn{position:fixed;right:1rem;bottom:calc(1rem + var(--safe-bottom));z-index:14;width:52px;height:52px;border-radius:50%;border:1px solid color-mix(in srgb,var(--line) 70%,transparent);color:var(--ink);display:grid;place-items:center;padding:0;box-shadow:0 4px 16px rgb(0 0 0/.12);cursor:pointer;background:color-mix(in srgb,var(--bg) 60%,transparent)}
 #nowbtn[hidden]{display:none}
-#nowbtn svg{width:18px;height:18px}
+#nowbtn svg{width:24px;height:24px}
 body:has(#player:not([hidden])) #nowbtn{bottom:calc(6.5rem + var(--safe-bottom))}
 /* Con el aviso del reloj simulado abajo, el botón sube para no quedar tapado. */
 body:has(.simclock) #nowbtn{bottom:calc(5rem + var(--safe-bottom))}

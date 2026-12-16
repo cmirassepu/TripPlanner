@@ -74,6 +74,14 @@ export const APP_STYLE = `
 @font-face{font-family:"Bricolage Grotesque";src:url(./fonts/bricolage-latin.woff2) format("woff2");font-weight:600 700;font-style:normal;font-display:swap}
 body{padding:0}
 #app{padding:calc(.5rem + var(--safe-top)) 1rem calc(4rem + var(--safe-bottom));max-width:30rem;margin-inline:auto}
+/*
+ * La barra de estado de iOS es transparente (black-translucent) para que la
+ * portada del viaje llegue hasta arriba. Al bajar, el texto pasaría por detrás
+ * de la hora y la batería: una franja del color del fondo lo tapa. Sólo se
+ * quita con la portada a la vista, arriba del todo.
+ */
+body::before{content:"";position:fixed;top:0;left:0;right:0;height:var(--safe-top);background:var(--bg);z-index:25;pointer-events:none}
+html:not(.scrolled):has(#app .cover) body::before{display:none}
 button{font:inherit;color:inherit;background:none;border:none;padding:0;cursor:pointer;text-align:left}
 a{color:inherit}
 img{display:block;max-width:100%}

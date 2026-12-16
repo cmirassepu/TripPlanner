@@ -292,6 +292,71 @@ function daysOfStay(plan: TripPayload, stay: Stay): Day[] {
   return plan.days.filter((d) => (d.stay ? d.stay === stay.id : stay.from <= d.date && d.date < stay.to));
 }
 
+/**
+ * Los tres accesos del viaje, a lo ancho: las listas, el dinero (si la moneda
+ * del viaje no es el euro) y todas las reservas.
+ */
+function hub(plan: TripPayload, tripId: string): string {
+  const items = [
+    visibleLists(plan).length ? [routeHash({ name: 'lists', tripId }), ICONS.list, 'Lists'] : null,
+    plan.currency !== HOME_CURRENCY
+      ? [routeHash({ name: 'money', tripId }), `<span class="sym">${esc(symbolOf(plan.currency))}</span>`, 'Money']
+      : null,
+    [routeHash({ name: 'bookings', tripId }), ICONS.ticket, 'Bookings'],
+  ].filter((x): x is string[] => x !== null);
+  return `<nav class="hub">${items
+    .map(([href, icon, text]) => `<a href="${esc(href)}">${icon}<span>${text}</span></a>`)
+    .join('')}</nav>`;
+}
+
+interface Stage {
+  area: string;
+  from: string;
+  to: string;
+  stays: Stay[];
+  days: Day[];
+}
+
+/**
+ * El viaje por etapas: estancias seguidas en la misma zona van juntas. Un día
+ * sin estancia (un día de vuelo) se queda en la etapa del día anterior, y los
+ * días antes de la primera estancia, en la primera.
+ */
+export function tripStages(plan: TripPayload): Stage[] {
+  const out: Stage[] = [];
+  const stays = [...plan.stays].sort((a, b) => a.from.localeCompare(b.from));
+  for (const stay of stays) {
+    const area = stay.area ?? stay.name;
+    const last = out[out.length - 1];
+    if (last && last.area === area) {
+      last.stays.push(stay);
+      last.to = stay.to;
+    } else out.push({ area, from: stay.from, to: stay.to, stays: [stay], days: [] });
+  }
+  if (!out.length) return out;
+  let current = out[0];
+  for (const day of plan.days) {
+    const own =
+      out.find((s) => s.stays.some((st) => st.id === day.stay)) ??
+      (day.stay ? undefined : out.find((s) => s.stays.some((st) => st.from <= day.date && day.date < st.to)));
+    if (own) current = own;
+    current.days.push(day);
+  }
+  return out;
+}
+
+/** La foto de una etapa: un sitio de la zona, si no el hotel, si no cualquier cosa de la zona con foto. */
+function stagePhoto(plan: TripPayload, stage: Stage): Photo | undefined {
+  return (
+    areaPhoto(plan, stage.area) ??
+    stage.stays.map((st) => firstPhoto(st.place ? plan.places[st.place] : undefined)).find(Boolean) ??
+    Object.values(plan.places)
+      .filter((p) => p.area === stage.area)
+      .map(firstPhoto)
+      .find(Boolean)
+  );
+}
+
 export function tripScreen(state: AppState): string {
   const plan = state.plan;
   if (!plan) return `<p class="empty">Trip not found.</p>`;
@@ -322,16 +387,21 @@ export function tripScreen(state: AppState): string {
         <span class="num"><b>${left}</b>day${left === 1 ? '' : 's'}</span></div>`
       : '';
 
-  const stays = plan.stays
-    .map((st, i) => {
-      const color = areaColor(plan, st.area);
-      const photo = areaPhoto(plan, st.area) ?? firstPhoto(st.place ? plan.places[st.place] : undefined);
-      const days = daysOfStay(plan, st);
-      // Sólo la estancia en curso empieza abierta; el resto, plegadas.
-      const open = days.some((d) => d.date === todayIso);
-      const legs = (plan.bookings ?? []).filter((b) => b.date === st.to && (b.kind === 'flight' || b.kind === 'transfer'));
-      const leg = legs[0];
-      const rows = days
+  // El itinerario va por etapas: las estancias seguidas en la misma zona son
+  // una sola (una noche en otro alojamiento de la misma zona no la parte). El
+  // hotel es un dato de la etapa, no lo que la nombra.
+  const stages = tripStages(plan)
+    .map((stage, i) => {
+      const color = areaColor(plan, stage.area);
+      const photo = stagePhoto(plan, stage);
+      // Sólo la etapa en curso empieza abierta; el resto, plegadas.
+      const open = stage.days.some((d) => d.date === todayIso);
+      const nights = stage.stays.reduce((n, st) => n + Math.max(0, daysBetween(st.from, st.to)), 0);
+      const hotels = [...new Set(stage.stays.map((st) => st.name))].join(' · ');
+      const leg = (plan.bookings ?? []).find(
+        (b) => b.date === stage.to && (b.kind === 'flight' || b.kind === 'transfer'),
+      );
+      const rows = stage.days
         .map(
           (d) => `<li><a href="${esc(routeHash({ name: 'day', tripId, dayId: d.id, tab: 'timeline' }))}" class="${
             d.date === todayIso ? 'is-today' : ''
@@ -342,10 +412,12 @@ export function tripScreen(state: AppState): string {
         .join('');
       return `<details ${open ? 'open' : ''} ${areaStyle(color)}>
         <summary class="stay">
-          <span class="pic">${photo ? `<img src="${esc(small(photo))}" alt="">` : ''}<span class="n">${i + 1}</span></span>
-          <span><h3>${esc(st.area ?? st.name)}</h3>
-            <p class="meta">${days.length} night${days.length === 1 ? '' : 's'} · ${esc(niceDate(st.from))} → ${esc(niceDate(st.to))}</p>
-            <p class="meta">${esc(st.name)}</p></span>
+          <span class="pic">${
+            photo ? `<img src="${esc(small(photo))}" alt="">` : `<span class="none">${ICONS.pin}</span>`
+          }<span class="n">${i + 1}</span></span>
+          <span><h3>${esc(stage.area)}</h3>
+            <p class="meta">${nights} night${nights === 1 ? '' : 's'} · ${esc(niceDate(stage.from))} → ${esc(niceDate(stage.to))}</p>
+            <p class="meta hotel">${ICONS.bed}${esc(hotels)}</p></span>
           <span class="open">${ICONS.chev}</span>
         </summary>
         <ul class="days">${rows}</ul>
@@ -359,20 +431,18 @@ export function tripScreen(state: AppState): string {
       }`;
     })
     .join('');
+  const stageCount = tripStages(plan).length;
 
   return `${installBanner(state)}
     <div class="cover">${cover ? `<img src="${esc(cover.src)}" alt="">` : ''}<div class="shade"></div>
       ${backLink('#/', 'Trips')}
       <div class="text"><p class="eyebrow">${esc(niceDate(plan.startDate))} – ${esc(niceDate(plan.endDate))}</p>
         <h1>${esc(pick(plan.title, lang) ?? tripId)}</h1>
-        <p class="meta">${plan.days.length} days · ${plan.stays.length} stays</p></div></div>
+        <p class="meta">${plan.days.length} days · ${stageCount} stage${stageCount === 1 ? '' : 's'}</p></div></div>
     ${todayCard}
-    <div class="section"><h2>Where we stay</h2><span class="links">${
-      visibleLists(plan).length ? `<a class="chip" href="${esc(routeHash({ name: 'lists', tripId }))}">Lists</a>` : ''
-    }${
-      plan.currency !== HOME_CURRENCY ? `<a class="chip" href="${esc(routeHash({ name: 'money', tripId }))}">Money</a>` : ''
-    }<a class="chip" href="${esc(routeHash({ name: 'bookings', tripId }))}">All bookings</a></span></div>
-    <div class="stays">${stays}</div>`;
+    ${hub(plan, tripId)}
+    <div class="section"><h2>Itinerary</h2></div>
+    <div class="stays">${stages}</div>`;
 }
 
 /* ── Día ─────────────────────────────────────────────────────────────── */
@@ -856,9 +926,12 @@ function bookingsBody(plan: TripPayload, tripId: string, day: Day): string {
   ];
   // Los pases van primero: se enseñan en el control, antes que nada más del día.
   const passes = (plan.passes ?? []).filter((p) => p.date === day.date).map((p) => passCard(plan, tripId, p));
-  return cards.length || passes.length
-    ? passes.join('') + cards.map(bookingCard).join('')
-    : '<p class="empty">No bookings for this day.</p>';
+  const all = `<p class="allbook"><a class="chip" href="${esc(routeHash({ name: 'bookings', tripId }))}">${ICONS.ticket} All bookings</a></p>`;
+  return (
+    (cards.length || passes.length
+      ? passes.join('') + cards.map(bookingCard).join('')
+      : '<p class="empty">No bookings for this day.</p>') + all
+  );
 }
 
 /** Todas las reservas del viaje, por fecha. */
@@ -876,10 +949,8 @@ export function bookingsScreen(state: AppState): string {
     ...(plan.passes ?? []).map((p) => ({ date: p.date, html: passCard(plan, route.tripId, p) })),
   ].sort((x, y) => x.date.localeCompare(y.date));
 
-  return `<div class="bar">${backLink(
-    routeHash({ name: 'trip', tripId: route.tripId }),
-    pick(plan.title, plan.primaryLanguage) ?? 'Trip',
-  )}</div>
+  // Se llega desde el viaje o desde las reservas de un día: «Back» vale para los dos.
+  return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), 'Back')}</div>
     <h1>Bookings</h1>
     ${cards.length ? cards.map((c) => c.html).join('') : '<p class="empty">No bookings yet.</p>'}
     ${insuranceSection(plan)}`;
@@ -978,7 +1049,7 @@ function insuranceSection(plan: TripPayload): string {
 
 /* ── Listas para marcar ──────────────────────────────────────────────── */
 
-/** «For leaving Grand China Bangkok», en la lista que vale para un hotel. */
+/** «For leaving <hotel>», en la lista que vale para un hotel. */
 function scopeLine(plan: TripPayload, list: Checklist, todayIso: string): string {
   if (list.reset !== 'stay') return '';
   const stay = checkoutStay(plan, todayIso);
@@ -1160,7 +1231,7 @@ export function moneyScreen(state: AppState): string {
       <div class="btns"><button type="button" class="btn ghost" data-act="spend-cancel">Cancel</button><button class="btn" type="submit">Save</button></div>
     </form></dialog>`;
 
-  return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), pick(plan.title, plan.primaryLanguage) ?? 'Trip')}</div>
+  return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), 'Back')}</div>
     <h1>Money</h1>
     <div class="conv">${field('local', local)}${field('home', home)}</div>
     <button class="btn addspend" data-act="spend-open"${rate && typed !== null && typed > 0 ? '' : ' disabled'}>Add as expense</button>

@@ -140,8 +140,13 @@ async function start(): Promise<void> {
   document.addEventListener('input', onInput);
   document.addEventListener('pointerdown', onGripDown);
   document.addEventListener('touchstart', onTouchStart, { passive: true });
+  document.addEventListener('touchmove', onTouchMove, { passive: true });
   document.addEventListener('touchend', onTouchEnd, { passive: true });
-  document.addEventListener('touchcancel', () => (touching = false), { passive: true });
+  document.addEventListener('touchcancel', () => {
+    touching = false;
+    endPull();
+  }, { passive: true });
+  initFloating();
 
   await navigate();
 
@@ -330,6 +335,10 @@ async function show(): Promise<void> {
     }
     onScroll();
   }
+  if (goToNow) {
+    goToNow = false;
+    scrollToNow(false);
+  }
   // Con la pantalla ya pintada y en su sitio: pedirlo antes la pintaría con el
   // scroll de la pantalla de la que se viene.
   if (state.route.name === 'money' && navigator.onLine && rateIsStale(state.rate, today(state.clock))) {
@@ -340,6 +349,7 @@ async function show(): Promise<void> {
 /** Marca el documento cuando se ha bajado: los controles de arriba flotan y el título se aparta. */
 function onScroll(): void {
   document.documentElement.classList.toggle('scrolled', window.scrollY > 28);
+  updateNowButton();
 }
 
 /** Un enlace hacia delante: su destino empieza arriba aunque se haya visitado antes. */
@@ -422,6 +432,7 @@ function render(onlyIfChanged = false): void {
     if (open !== undefined) d.open = open;
   });
   window.scrollTo({ top: scroll });
+  updateNowButton();
 }
 
 /**
@@ -502,10 +513,19 @@ function onTouchStart(event: TouchEvent): void {
   const t = event.touches[0];
   const fromEdge = t.clientX < EDGE || t.clientX > innerWidth - EDGE;
   touchStart = event.touches.length === 1 && !fromEdge ? { x: t.clientX, y: t.clientY } : null;
+  startPull(event);
+}
+
+function onTouchMove(event: TouchEvent): void {
+  if (pull) movePull(event.touches[0].clientY);
 }
 
 function onTouchEnd(event: TouchEvent): void {
   touching = event.touches.length > 0;
+  if (pull && finishPull()) {
+    touchStart = null;
+    return;
+  }
   const from = touchStart;
   touchStart = null;
   if (!from || !state.plan) return;
@@ -621,6 +641,18 @@ async function loadFile(picked: File): Promise<void> {
 
 async function act(action: string, el: HTMLElement): Promise<void> {
   switch (action) {
+    case 'now': {
+      const target = nowHash();
+      if (!target) return;
+      if (target === location.hash) scrollToNow(true);
+      else {
+        state.flash = null;
+        forward(target);
+        goToNow = true;
+        location.hash = target;
+      }
+      return;
+    }
     case 'nearby':
       state.nearby = (el.dataset.filter as NearbyFilter) ?? 'all';
       render();
@@ -1103,3 +1135,128 @@ function setClock(clock: SimulatedClock): void {
 }
 
 void boot();
+
+/* ── Tirar hacia abajo: el dinero ────────────────────────────────────── */
+
+/**
+ * Desde cualquier pantalla del viaje, arriba del todo, seguir tirando hacia
+ * abajo abre «Money»; en «Money», el mismo gesto vuelve a donde se estaba. El
+ * gesto sólo cuenta si el dedo empieza con la página ya arriba: el impulso de
+ * un scroll rápido que llega al tope no abre nada.
+ */
+const PULL = 90;
+
+let pull: { y: number; dy: number } | null = null;
+
+function moneyHash(): string | null {
+  const plan = state.plan;
+  if (!plan || plan.currency === HOME_CURRENCY || !('tripId' in state.route)) return null;
+  return routeHash({ name: 'money', tripId: state.route.tripId });
+}
+
+function startPull(event: TouchEvent): void {
+  pull = null;
+  if (event.touches.length !== 1 || window.scrollY > 0 || !moneyHash()) return;
+  // Ni con un diálogo abierto, ni al arrastrar un elemento de una lista, ni en un campo.
+  if (document.querySelector('dialog[open]')) return;
+  const from = event.target as Element | null;
+  if (from?.closest?.('.grip, input, textarea, select, #player')) return;
+  pull = { y: event.touches[0].clientY, dy: 0 };
+}
+
+function movePull(y: number): void {
+  if (!pull) return;
+  // Si la página ha bajado, el dedo está haciendo scroll, no tirando.
+  if (window.scrollY > 0) {
+    endPull();
+    return;
+  }
+  pull.dy = y - pull.y;
+  const el = document.getElementById('pull');
+  if (!el) return;
+  const p = Math.max(0, Math.min(1, pull.dy / PULL));
+  el.hidden = p <= 0.15;
+  el.style.opacity = String(p);
+  el.style.transform = `translate(-50%, ${Math.round(p * 18)}px)`;
+  const back = state.route.name === 'money';
+  el.classList.toggle('ready', p >= 1);
+  el.querySelector('.txt')!.textContent =
+    p >= 1 ? (back ? 'Release to go back' : 'Release for Money') : back ? 'Pull to go back' : 'Pull for Money';
+}
+
+function endPull(): void {
+  pull = null;
+  const el = document.getElementById('pull');
+  if (el) el.hidden = true;
+}
+
+/** Al soltar: si se tiró lo bastante, abre «Money» o vuelve de ella. */
+function finishPull(): boolean {
+  const went = !!pull && pull.dy >= PULL && window.scrollY <= 0;
+  endPull();
+  if (!went) return false;
+  if (state.route.name === 'money') {
+    if (trail.length >= 2) history.back();
+    else location.hash = routeHash({ name: 'trip', tripId: state.route.tripId });
+  } else {
+    const target = moneyHash()!;
+    state.flash = null;
+    forward(target);
+    location.hash = target;
+  }
+  return true;
+}
+
+/* ── El botón de «ahora» ─────────────────────────────────────────────── */
+
+/** Pedido desde otra pantalla: al llegar al día, bajar hasta la línea de «ahora». */
+let goToNow = false;
+
+/** La línea de tiempo de hoy, si hoy es un día del viaje. */
+function nowHash(): string | null {
+  const plan = state.plan;
+  if (!plan || !('tripId' in state.route)) return null;
+  const day = plan.days.find((d) => d.date === today(state.clock));
+  return day ? routeHash({ name: 'day', tripId: state.route.tripId, dayId: day.id, tab: 'timeline' }) : null;
+}
+
+/** El indicador del tirón y el botón de «ahora» viven fuera de `#app`: el repintado no los toca. */
+function initFloating(): void {
+  const pullEl = document.createElement('div');
+  pullEl.id = 'pull';
+  pullEl.hidden = true;
+  pullEl.innerHTML = `<span class="ico">${ICONS.chev}</span><span class="txt"></span>`;
+  const nowEl = document.createElement('button');
+  nowEl.id = 'nowbtn';
+  nowEl.hidden = true;
+  nowEl.dataset.act = 'now';
+  nowEl.setAttribute('aria-label', 'Go to now in today’s plan');
+  nowEl.innerHTML = `${ICONS.clock}<span>Now</span>`;
+  document.body.append(pullEl, nowEl);
+}
+
+/**
+ * Se ve en todas las pantallas del viaje mientras hoy sea un día del viaje,
+ * menos cuando ya se tiene delante la línea de «ahora».
+ */
+function updateNowButton(): void {
+  const el = document.getElementById('nowbtn');
+  if (!el) return;
+  const target = nowHash();
+  let show = !!target;
+  if (show && target === location.hash) {
+    const line = document.querySelector('#app .nowline');
+    if (line) {
+      const r = line.getBoundingClientRect();
+      show = r.bottom < 0 || r.top > innerHeight;
+    }
+  }
+  el.hidden = !show;
+}
+
+function scrollToNow(smooth: boolean): void {
+  const line = document.querySelector('#app .nowline');
+  if (!line) return;
+  const top = line.getBoundingClientRect().top + window.scrollY - innerHeight * 0.3;
+  window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+}

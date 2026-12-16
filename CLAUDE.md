@@ -32,6 +32,16 @@ Do not reopen these unless the user does.
   the stop's own page. *Nearby* lists every place recorded for the area, planned or
   not. *Bookings* shows that day's flight, hotel and booked activities. The test for
   the Plan tab is "do I need this to act in the next hour?".
+- **The trip page is three buttons and the itinerary.** *Lists*, *Money* and
+  *Bookings* sit side by side at the top; below, *Itinerary* groups the days by
+  stage: stays in a row in the same area are one stage (one night somewhere else
+  in the same area, in the middle, does not split it), and the hotel is a line
+  inside the stage, not its name. A day with no stay (a flight day) goes with the stage before it.
+- **Money and "now" are reachable from anywhere.** At the top of any trip screen,
+  pulling further down opens *Money*; the same pull on *Money* (or its Back button)
+  returns to the screen before. A floating *Now* button on every trip screen, shown
+  only on days of the trip, opens today's plan at the "now" line; it hides when that
+  line is already in view. The day's *Bookings* tab ends with a link to all bookings.
 - **Places belong to an area, not a day.** `Place.area` matches `Stay.area`. Keep each
   area's list curated (roughly 10 to 15 places), not everything in the guidebook.
 - **Meals are not fixed places.** A meal is a slot in the timeline pointing at a

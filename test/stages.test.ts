@@ -1,0 +1,83 @@
+/**
+ * El itinerario de la pantalla del viaje va por etapas: las estancias seguidas
+ * en la misma zona son una sola, y cada día sale en una etapa y sólo en una.
+ */
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import type { Day, Stay, TripPayload } from '../src/model/types.ts';
+import type { AppState } from '../src/ui/state.ts';
+import { tripStages, tripScreen, dayScreen } from '../src/ui/screens.ts';
+
+const stay = (id: string, area: string, from: string, to: string): Stay =>
+  ({ id, name: `Hotel ${id}`, area, from, to }) as Stay;
+const day = (id: string, date: string, s: string | null): Day =>
+  ({ id, date, stay: s, title: { en: id }, waypoints: [] }) as unknown as Day;
+
+const plan = {
+  title: { en: 'Test' },
+  startDate: '2030-03-07',
+  endDate: '2030-03-14',
+  primaryLanguage: 'en',
+  languages: ['en'],
+  currency: 'THB',
+  places: {},
+  bookings: [],
+  stays: [
+    stay('a', 'North', '2030-03-07', '2030-03-08'),
+    stay('b1', 'Hills', '2030-03-09', '2030-03-11'),
+    stay('lodge', 'Hills', '2030-03-11', '2030-03-12'),
+    stay('b2', 'Hills', '2030-03-12', '2030-03-13'),
+    stay('c', 'Coast', '2030-03-13', '2030-03-14'),
+  ],
+  days: [
+    day('d0', '2030-03-07', 'a'),
+    day('d1', '2030-03-08', null),
+    day('d2', '2030-03-09', 'b1'),
+    day('d3', '2030-03-10', 'b1'),
+    day('d4', '2030-03-11', 'lodge'),
+    day('d5', '2030-03-12', 'b2'),
+    day('d6', '2030-03-13', 'c'),
+    day('d7', '2030-03-14', null),
+  ],
+} as unknown as TripPayload;
+
+describe('etapas del viaje', () => {
+  test('las estancias seguidas en la misma zona son una etapa', () => {
+    const stages = tripStages(plan);
+    assert.deepEqual(
+      stages.map((s) => [s.area, s.from, s.to, s.stays.length]),
+      [
+        ['North', '2030-03-07', '2030-03-08', 1],
+        ['Hills', '2030-03-09', '2030-03-13', 3],
+        ['Coast', '2030-03-13', '2030-03-14', 1],
+      ],
+    );
+  });
+
+  test('cada día sale en una sola etapa; los de vuelo, en la del día anterior', () => {
+    const stages = tripStages(plan);
+    assert.deepEqual(
+      stages.map((s) => s.days.map((d) => d.id)),
+      [['d0', 'd1'], ['d2', 'd3', 'd4', 'd5'], ['d6', 'd7']],
+    );
+  });
+
+  test('la pantalla del viaje: los tres accesos y el itinerario, sin «Where we stay»', () => {
+    const state = { route: { name: 'trip', tripId: 't' }, plan, storage: { installed: true }, clock: { date: '2030-03--9' } } as unknown as AppState;
+    const html = tripScreen(state);
+    assert.ok(!html.includes('Where we stay'));
+    assert.ok(html.includes('<h2>Itinerary</h2>'));
+    assert.match(html, /class="hub">.*Money.*Bookings/s);
+    assert.equal((html.match(/<summary class="stay">/g) ?? []).length, 3);
+  });
+
+  test('las reservas de un día llevan a todas las reservas', () => {
+    const state = {
+      route: { name: 'day', tripId: 't', dayId: 'd2', tab: 'bookings' },
+      plan,
+      storage: { installed: true },
+      clock: {},
+    } as unknown as AppState;
+    assert.match(dayScreen(state), /href="#\/trip\/t\/bookings"[^>]*>.*All bookings/s);
+  });
+});

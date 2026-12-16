@@ -160,6 +160,14 @@ p{margin:0}
 .today .num{display:grid;justify-items:center;line-height:1;font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:var(--a-ink);padding:0 .25rem}
 .today .num b{font-family:var(--display);font-size:2.4rem;letter-spacing:-.02em;margin-bottom:.15rem}
 .stays{list-style:none;margin:0;padding:0}
+.hub{display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:.5rem;margin:1.1rem 0 0}
+.hub a{display:grid;justify-items:center;gap:.3rem;padding:.75rem .3rem .65rem;border-radius:1rem;background:var(--card);border:1px solid var(--line);color:var(--ink);font-weight:700;font-size:.9rem;text-decoration:none}
+.hub svg{width:22px;height:22px}
+.hub .sym{font-size:1.3rem;line-height:22px;height:22px;font-weight:800}
+.stay .hotel{display:flex;gap:.3rem;align-items:flex-start}
+.stay .hotel svg{width:14px;height:14px;flex:none;margin-top:.2em}
+.stay .pic .none{display:grid;place-items:center;width:100%;height:100%;color:var(--a-ink)}
+.stay .pic .none svg{width:26px;height:26px}
 .stay{display:grid;grid-template-columns:72px 1fr auto;gap:.9rem;align-items:center;padding:.6rem 0;cursor:pointer;list-style:none}
 .stay::-webkit-details-marker{display:none}
 /* El recorte redondo va en la foto, no en la caja: así el número asoma entero por la esquina. */
@@ -347,6 +355,20 @@ details.route:not([open])>summary .sum{font-weight:500;color:var(--muted);font-s
 .has-audio svg{width:14px;height:14px}
 #player{position:fixed;left:0;right:0;bottom:0;z-index:15;background:var(--card);border-top:1px solid var(--line);padding:.5rem .8rem calc(.5rem + var(--safe-bottom));box-shadow:0 -6px 20px rgb(0 0 0/.08)}
 #player[hidden]{display:none}
+#pull{position:fixed;top:calc(var(--safe-top) + .6rem);left:50%;transform:translate(-50%,0);z-index:30;display:flex;align-items:center;gap:.4rem;padding:.45rem .9rem;border-radius:2rem;background:var(--card);border:1px solid var(--line);box-shadow:0 6px 20px rgb(0 0 0/.12);font-weight:700;font-size:.85rem;pointer-events:none}
+#pull[hidden]{display:none}
+#pull .ico{display:grid;transform:rotate(90deg);transition:transform .15s}
+#pull .ico svg{width:14px;height:14px}
+#pull.ready{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+#pull.ready .ico{transform:rotate(-90deg)}
+#nowbtn{position:fixed;right:1rem;bottom:calc(1rem + var(--safe-bottom));z-index:14;display:flex;align-items:center;gap:.35rem;padding:.65rem 1rem .65rem .8rem;border-radius:2rem;border:0;background:var(--ink);color:var(--bg);font:700 .9rem/1 inherit;box-shadow:0 6px 20px rgb(0 0 0/.2);cursor:pointer}
+#nowbtn[hidden]{display:none}
+#nowbtn svg{width:18px;height:18px}
+body:has(#player:not([hidden])) #nowbtn{bottom:calc(6.5rem + var(--safe-bottom))}
+/* Con el aviso del reloj simulado abajo, el botón sube para no quedar tapado. */
+body:has(.simclock) #nowbtn{bottom:calc(5rem + var(--safe-bottom))}
+.allbook{display:flex;justify-content:center;margin:1.4rem 0 .5rem}
+.allbook svg{width:14px;height:14px}
 #player .row{display:flex;align-items:center;gap:.5rem;max-width:44rem;margin-inline:auto}
 #player .title{flex:1;min-width:0;font-weight:700;font-size:.85rem;line-height:1.2;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 #player .time{display:block;font-weight:500;font-size:.72rem;color:var(--muted);font-variant-numeric:tabular-nums}

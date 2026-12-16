@@ -10,6 +10,7 @@ import type { AlertLevel } from '../core/alerts.ts';
 import type { StorageStatus } from '../store/install.ts';
 import type { ChecklistState } from '../core/checklists.ts';
 import type { Rate } from '../core/money.ts';
+import type { ExpenseState } from '../core/expenses.ts';
 import { parseClock, type Minutes } from '../core/time.ts';
 
 export type Route =
@@ -175,6 +176,8 @@ export interface AppState {
   rateLoading: boolean;
   /** Lo último escrito en el conversor y en qué campo, para que un repintado no lo borre. */
   money: { amount: string; side: 'local' | 'home' };
+  /** Lo gastado en el viaje abierto. `null` hasta leerlo. */
+  expenses: ExpenseState | null;
 }
 
 export function today(clock: SimulatedClock, real = new Date()): string {

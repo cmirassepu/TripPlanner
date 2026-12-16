@@ -22,6 +22,7 @@ import { summarise, sortForLibrary } from '../library/library.ts';
 import { formatBytes, installHint } from '../store/install.ts';
 import { verdict, type ProbeInfo, type ProbeResult } from '../spike/opfs.ts';
 import { ICONS, categoryIcon, legIcon } from './icons.ts';
+import { expenseDays, totals } from '../core/expenses.ts';
 import { HOME_CURRENCY, formatMoney, plainAmount, parseAmount, toHome, toLocal, quickAmounts, daysApart } from '../core/money.ts';
 import { visibleLists, checkoutStay, scopeOf, tickKey, sectionsOf, progress } from '../core/checklists.ts';
 
@@ -1133,10 +1134,38 @@ export function moneyScreen(state: AppState): string {
         .join('')}</ul>`
     : '';
 
+  const items = state.expenses?.items ?? [];
+  const both = (t: { local: number; home: number }) => `${formatMoney(t.local, local, rate ?? undefined)} · ${formatMoney(t.home, home)}`;
+  const spent = items.length
+    ? `<div class="section"><h2>Spent</h2><span class="meta">${esc(both(totals(items)))}</span></div>
+      ${expenseDays(items)
+        .map(
+          (d) => `<h3 class="spend-day"><span>${esc(niceDate(d.date))}</span><span>${esc(both(d))}</span></h3>
+        <ul class="glance spent">${d.items
+          .map(
+            (x) => `<li><span class="w"><b>${esc(x.what || 'No description')}</b><small>${esc(x.time)}</small></span>
+              <span class="a"><b>${esc(formatMoney(x.local, local, rate ?? undefined))}</b><small>${esc(formatMoney(x.home, home))}</small></span>
+              <button class="drop" data-act="spend-remove" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.what || 'expense')}">${ICONS.close}</button></li>`,
+          )
+          .join('')}</ul>`,
+        )
+        .join('')}`
+    : '';
+
+  // El diálogo para el concepto: la cantidad la pone app.ts al abrirlo.
+  const dialog = `<dialog class="spend" id="spend"><form data-form="expense">
+      <p class="eyebrow">Add expense</p>
+      <p class="amt" data-spend-amount></p>
+      <input name="what" placeholder="What was it?" autocomplete="off" enterkeyhint="done" aria-label="What was it?">
+      <div class="btns"><button type="button" class="btn ghost" data-act="spend-cancel">Cancel</button><button class="btn" type="submit">Save</button></div>
+    </form></dialog>`;
+
   return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), pick(plan.title, plan.primaryLanguage) ?? 'Trip')}</div>
     <h1>Money</h1>
     <div class="conv">${field('local', local)}${field('home', home)}</div>
+    <button class="btn addspend" data-act="spend-open"${rate && typed !== null && typed > 0 ? '' : ' disabled'}>Add as expense</button>
     ${rateLine}
+    ${spent}
     ${glance}
     <details class="fold"><summary>Use a different rate</summary>
       <p class="meta">Exchange booths and card payments give a little less than the official rate. Type the ${esc(
@@ -1144,7 +1173,8 @@ export function moneyScreen(state: AppState): string {
       )} you get for 1 ${esc(home)} to convert with that instead.</p>
       <form class="add" data-form="rate"><input name="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="${esc(
         local,
-      )} for 1 ${esc(home)}" aria-label="${esc(local)} for 1 ${esc(home)}"><button class="btn ghost" type="submit">Set</button></form></details>`;
+      )} for 1 ${esc(home)}" aria-label="${esc(local)} for 1 ${esc(home)}"><button class="btn ghost" type="submit">Set</button></form></details>
+    ${dialog}`;
 }
 
 /* ── Hotel ───────────────────────────────────────────────────────────── */

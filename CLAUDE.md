@@ -66,6 +66,11 @@ Do not reopen these unless the user does.
   and the saved one is over a day old, and keeps it in `localStorage`
   (`rate:<currency>:EUR`) for offline use. A rate typed by hand (the exchange booth's)
   is never overwritten automatically; "Use official" brings the ECB rate back.
+- **Expenses are kept on the phone, like checklist ticks.** "Add as expense" under the
+  converter asks only for a concept; each expense stores the amount in both currencies
+  at that moment's rate, the date and the time. They live in IndexedDB (`meta`, key
+  `expenses:<tripId>`), survive loading a new trip file and are not shared between
+  phones.
 - **On flight days the departure time leads.** The flight is a `departure` anchor at
   its departure time; the check-in cutoff is a note.
 - **English only**, for the app's labels and for trip content. Validator messages,

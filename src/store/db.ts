@@ -14,6 +14,7 @@ import type { TripPayload, Envelope } from '../model/types.ts';
 import type { Journal } from '../journal/types.ts';
 import type { DocsPayload } from '../model/docs.ts';
 import { normalizeChecks, type ChecklistState } from '../core/checklists.ts';
+import { normalizeExpenses, type ExpenseState } from '../core/expenses.ts';
 
 const DB_NAME = 'guia-viaje';
 const DB_VERSION = 2;
@@ -196,3 +197,16 @@ export const audioNames = (db: IDBDatabase): Promise<string[]> =>
 
 export const clearAudio = (db: IDBDatabase): Promise<undefined> =>
   tx<undefined>(db, STORES.audio, 'readwrite', (s) => s.clear() as IDBRequest<undefined>);
+
+/* ── Gastos ──────────────────────────────────────────────────────────── */
+
+/** Lo gastado, un registro por viaje en `meta`, aparte del plan como lo marcado en las listas. */
+const expensesKey = (tripId: string) => `expenses:${tripId}`;
+
+export async function loadExpenses(db: IDBDatabase, tripId: string): Promise<ExpenseState> {
+  const record = await get<{ key: string; state: ExpenseState }>(db, STORES.meta, expensesKey(tripId));
+  return normalizeExpenses(tripId, record?.state);
+}
+
+export const saveExpenses = (db: IDBDatabase, state: ExpenseState) =>
+  put(db, STORES.meta, { key: expensesKey(state.tripId), state });

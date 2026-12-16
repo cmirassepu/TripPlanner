@@ -7,10 +7,12 @@
  * es la posición del scroll, porque `innerHTML` la pierde.
  */
 
-import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks } from '../store/db.ts';
+import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks, loadExpenses, saveExpenses } from '../store/db.ts';
+import { addExpense, removeExpense, type ExpenseState } from '../core/expenses.ts';
+import { formatClock } from '../core/time.ts';
 import { toggle, addItem, removeItem, clearTicks, moveItem, setHideDone, type ChecklistState } from '../core/checklists.ts';
 import { initPlayer, playTrack } from './player.ts';
-import { HOME_CURRENCY, ecbUrl, rateFromEcb, readRate, rateKey, rateIsStale, parseAmount, plainAmount, toHome, toLocal, type Rate } from '../core/money.ts';
+import { HOME_CURRENCY, formatMoney, ecbUrl, rateFromEcb, readRate, rateKey, rateIsStale, parseAmount, plainAmount, toHome, toLocal, type Rate } from '../core/money.ts';
 import { ICONS } from './icons.ts';
 import { storageStatus, requestPersistence } from '../store/install.ts';
 import { emptyJournal } from '../journal/types.ts';
@@ -19,6 +21,7 @@ import {
   routeHash,
   neighbours,
   today,
+  nowMinutes,
   type AppState,
   type SimulatedClock,
   type NearbyFilter,
@@ -97,6 +100,7 @@ async function start(): Promise<void> {
     rate: null,
     rateLoading: false,
     money: { amount: '', side: 'local' },
+    expenses: null,
   };
 
   initPlayer({
@@ -306,6 +310,7 @@ async function show(): Promise<void> {
   state.journal = null;
   // Lo marcado en las listas: un registro pequeño, se lee al entrar en el viaje.
   if (tripId && state.checks?.tripId !== tripId) state.checks = await loadChecks(db, tripId);
+  if (tripId && state.expenses?.tripId !== tripId) state.expenses = await loadExpenses(db, tripId);
   // El cambio de moneda vive en el teléfono, no en el archivo del viaje.
   state.rate = state.plan ? readRate(localStorage.getItem(rateKey(state.plan.currency))) : null;
 
@@ -661,6 +666,23 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       await updateRate(true);
       break;
 
+    case 'spend-open':
+      openSpend();
+      break;
+
+    case 'spend-cancel':
+      document.querySelector<HTMLDialogElement>('#spend')?.close();
+      break;
+
+    case 'spend-remove': {
+      const item = state.expenses?.items.find((x) => x.id === el.dataset.id);
+      if (!item || !state.expenses || !state.plan) break;
+      const what = item.what || 'this expense';
+      if (!confirm(`Remove ${what} (${formatMoney(item.local, state.plan.currency, state.rate ?? undefined)})?`)) break;
+      await changeExpenses(removeExpense(state.expenses, item.id));
+      break;
+    }
+
     case 'top':
       window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
@@ -792,6 +814,11 @@ async function act(action: string, el: HTMLElement): Promise<void> {
  */
 function onSubmit(event: Event): void {
   const form = event.target as HTMLFormElement;
+  if (form.dataset.form === 'expense') {
+    event.preventDefault();
+    saveSpend(form.querySelector('input')?.value ?? '');
+    return;
+  }
   if (form.dataset.form === 'rate') {
     event.preventDefault();
     setManualRate(form.querySelector('input')?.value ?? '');
@@ -833,6 +860,64 @@ function onInput(event: Event): void {
         ? plainAmount(toHome(n, rate), HOME_CURRENCY, rate)
         : plainAmount(toLocal(n, rate), state.plan.currency, rate)
       : '';
+  const add = document.querySelector<HTMLButtonElement>('[data-act="spend-open"]');
+  if (add) add.disabled = !(rate && n !== null && n > 0);
+}
+
+/** Lo que hay en el conversor, en las dos monedas. `null` si no hay cantidad. */
+function converted(): { local: number; home: number } | null {
+  const rate = state.rate;
+  const n = parseAmount(state.money.amount);
+  if (!rate || n === null || !(n > 0)) return null;
+  return state.money.side === 'local' ? { local: n, home: toHome(n, rate) } : { local: toLocal(n, rate), home: n };
+}
+
+/**
+ * Abre el diálogo del concepto con la cantidad del conversor. El foco se pone
+ * dentro del mismo toque: iOS sólo abre el teclado así.
+ */
+function openSpend(): void {
+  const amount = converted();
+  const dialog = document.querySelector<HTMLDialogElement>('#spend');
+  if (!amount || !dialog || !state.plan) return;
+  const shown = dialog.querySelector<HTMLElement>('[data-spend-amount]');
+  if (shown) {
+    shown.innerHTML = `${escapeText(formatMoney(amount.local, state.plan.currency, state.rate ?? undefined))} <small>${escapeText(
+      formatMoney(amount.home, HOME_CURRENCY),
+    )}</small>`;
+  }
+  const input = dialog.querySelector('input');
+  if (input) input.value = '';
+  dialog.showModal();
+  input?.focus();
+}
+
+/** Guarda el gasto y deja el conversor vacío para el siguiente. */
+function saveSpend(what: string): void {
+  const amount = converted();
+  document.querySelector<HTMLDialogElement>('#spend')?.close();
+  if (!amount || !state.expenses) return;
+  const next = addExpense(state.expenses, {
+    id: `x${Date.now().toString(36)}`,
+    date: today(state.clock),
+    time: formatClock(nowMinutes(state.clock)),
+    what,
+    ...amount,
+  });
+  state.money = { amount: '', side: state.money.side };
+  (document.activeElement as HTMLElement | null)?.blur();
+  void changeExpenses(next);
+}
+
+async function changeExpenses(next: ExpenseState): Promise<void> {
+  state.expenses = next;
+  render();
+  try {
+    await saveExpenses(db, next);
+  } catch {
+    state.flash = 'Could not save the expense on this phone. Try again.';
+    render();
+  }
 }
 
 function saveRate(rate: Rate): void {

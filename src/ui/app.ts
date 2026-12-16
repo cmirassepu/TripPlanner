@@ -1215,37 +1215,11 @@ function endPull(): void {
   if (el) el.hidden = true;
 }
 
-/**
- * Vibración corta. Android tiene `navigator.vibrate`; Safari no, pero desde
- * iOS 18 un interruptor nativo (`<input type="checkbox" switch>`) da un toque
- * al cambiar, también si se pulsa su etiqueta desde el código. En un iOS
- * anterior no hace nada.
- */
-function haptic(): void {
-  if (typeof navigator.vibrate === 'function') {
-    navigator.vibrate(12);
-    return;
-  }
-  const label = document.createElement('label');
-  label.setAttribute('aria-hidden', 'true');
-  label.style.display = 'none';
-  const input = document.createElement('input');
-  input.type = 'checkbox';
-  input.setAttribute('switch', '');
-  label.append(input);
-  document.head.append(label);
-  label.click();
-  label.remove();
-}
-
 /** Al soltar: si se tiró lo bastante, abre «Money» o vuelve de ella. */
 function finishPull(): boolean {
   const went = !!pull && pull.dy >= PULL && window.scrollY <= 0;
   endPull();
   if (!went) return false;
-  // El toque va al soltar: iOS sólo deja dar la vibración en un gesto que
-  // cuenta como pulsación (`touchend`), no a mitad de arrastrar (`touchmove`).
-  haptic();
   if (state.route.name === 'money') {
     if (trail.length >= 2) history.back();
     else location.hash = routeHash({ name: 'trip', tripId: state.route.tripId });

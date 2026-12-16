@@ -42,7 +42,8 @@ Do not reopen these unless the user does.
   name links to its page.
 - **Money and "now" are reachable from anywhere.** At the top of any trip screen,
   pulling further down opens *Money*; the same pull on *Money* (or its Back button)
-  returns to the screen before; releasing past the threshold gives a haptic tick (iOS 18+; iOS only allows it on touchend). A
+  returns to the screen before. No haptic tick: the iOS switch trick was tried and did not vibrate in the
+  installed app (iOS 27), so it was removed. A
   floating clock bubble (*Now*) on every trip screen, shown
   only on days of the trip, opens today's plan at the "now" line; it hides when that
   line is already in view. The day's *Bookings* tab ends with a link to all bookings.

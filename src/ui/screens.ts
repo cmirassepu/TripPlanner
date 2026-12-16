@@ -9,7 +9,7 @@
  * hotel, con la dirección en el idioma local para enseñarla al taxista.
  */
 
-import type { TripPayload, Day, Place, Stay, Booking, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized, Checklist } from '../model/types.ts';
+import type { TripPayload, Day, Place, Stay, Booking, Pass, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized, Checklist } from '../model/types.ts';
 import type { AppState } from './state.ts';
 import { routeHash, today, nowMinutes, neighbours, type Route, type DayTab, type NearbyFilter } from './state.ts';
 import { computeSchedule, type Schedule } from '../core/schedule.ts';
@@ -850,7 +850,11 @@ function bookingsBody(plan: TripPayload, tripId: string, day: Day): string {
       .filter((st) => st.from <= day.date && day.date <= st.to)
       .map((st) => cardOfStay(plan, tripId, st)),
   ];
-  return cards.length ? cards.map(bookingCard).join('') : '<p class="empty">No bookings for this day.</p>';
+  // Los pases van primero: se enseñan en el control, antes que nada más del día.
+  const passes = (plan.passes ?? []).filter((p) => p.date === day.date).map((p) => passCard(plan, tripId, p));
+  return cards.length || passes.length
+    ? passes.join('') + cards.map(bookingCard).join('')
+    : '<p class="empty">No bookings for this day.</p>';
 }
 
 /** Todas las reservas del viaje, por fecha. */
@@ -859,9 +863,13 @@ export function bookingsScreen(state: AppState): string {
   const route = state.route;
   if (!plan || route.name !== 'bookings') return NOT_FOUND;
 
+  // Con fecha y HTML, para ordenar juntas las reservas, los hoteles y los pases.
   const cards = [
-    ...(plan.bookings ?? []).map((b) => cardOfBooking(plan, b)),
-    ...plan.stays.map((st) => cardOfStay(plan, route.tripId, st)),
+    ...[
+      ...(plan.bookings ?? []).map((b) => cardOfBooking(plan, b)),
+      ...plan.stays.map((st) => cardOfStay(plan, route.tripId, st)),
+    ].map((c) => ({ date: c.date, html: bookingCard(c) })),
+    ...(plan.passes ?? []).map((p) => ({ date: p.date, html: passCard(plan, route.tripId, p) })),
   ].sort((x, y) => x.date.localeCompare(y.date));
 
   return `<div class="bar">${backLink(
@@ -869,8 +877,69 @@ export function bookingsScreen(state: AppState): string {
     pick(plan.title, plan.primaryLanguage) ?? 'Trip',
   )}</div>
     <h1>Bookings</h1>
-    ${cards.length ? cards.map(bookingCard).join('') : '<p class="empty">No bookings yet.</p>'}
+    ${cards.length ? cards.map((c) => c.html).join('') : '<p class="empty">No bookings yet.</p>'}
     ${insuranceSection(plan)}`;
+}
+
+/**
+ * Un pase en la lista de reservas: un botón por viajero, que abre su QR a
+ * pantalla completa. El QR no va aquí: a tamaño de tarjeta no lo lee nadie.
+ */
+function passCard(plan: TripPayload, tripId: string, pass: Pass): string {
+  const lang = plan.primaryLanguage;
+  const lines = (pass.lines ?? []).map((l) => pick(l, lang)).filter((l): l is string => !!l);
+  const buttons = pass.holders
+    .map(
+      (h, i) =>
+        `<a class="btn ghost" href="${esc(routeHash({ name: 'pass', tripId, passId: pass.id, holder: i }))}">${ICONS.qr} ${esc(h.name)}</a>`,
+    )
+    .join('');
+  return `<div class="panel bk pass-card"><div class="ic">${ICONS.qr}</div><div>
+    <p class="eyebrow">Pass · ${esc(niceDate(pass.date))}</p>
+    <h3>${esc(pick(pass.title, lang) ?? pass.id)}</h3>
+    <div class="btns">${buttons}</div>
+    ${lines.length ? `<ul>${lines.map((l) => `<li>${esc(l)}</li>`).join('')}</ul>` : ''}
+  </div></div>`;
+}
+
+/**
+ * El QR de un viajero, tan grande como quepa y sobre blanco, para ponerlo
+ * delante del lector. Debajo, el número en grande por si el lector falla, y
+ * los demás viajeros a un toque: en el mostrador se enseñan uno detrás de otro.
+ */
+export function passScreen(state: AppState): string {
+  const plan = state.plan;
+  const route = state.route;
+  if (!plan || route.name !== 'pass') return NOT_FOUND;
+  const pass = (plan.passes ?? []).find((p) => p.id === route.passId);
+  const holder = pass?.holders[route.holder];
+  if (!pass || !holder) return `<p class="empty">Pass not found.</p>`;
+  const lang = plan.primaryLanguage;
+  const title = pick(pass.title, lang) ?? pass.id;
+
+  // Volver lleva a las reservas de ese día, que es de donde se viene; si el
+  // día no está en el viaje, a todas las reservas.
+  const day = plan.days.find((d) => d.date === pass.date);
+  const back = day
+    ? backLink(routeHash({ name: 'day', tripId: route.tripId, dayId: day.id, tab: 'bookings' }), 'Bookings')
+    : backLink(routeHash({ name: 'bookings', tripId: route.tripId }), 'Bookings');
+
+  const others = pass.holders
+    .map((h, i) =>
+      i === route.holder
+        ? `<span class="btn">${esc(h.name)}</span>`
+        : `<a class="btn ghost" href="${esc(routeHash({ ...route, holder: i }))}">${esc(h.name)}</a>`,
+    )
+    .join('');
+
+  return `<div class="bar">${back}</div>
+    <div class="pass">
+      <p class="eyebrow">${esc(title)}</p>
+      <h1>${esc(holder.name)}</h1>
+      <div class="qr"><img src="${esc(holder.code)}" alt="QR code for ${esc(holder.name)}"></div>
+      ${holder.ref ? `<p class="ref">${esc(holder.ref)}</p>` : ''}
+      ${pass.holders.length > 1 ? `<div class="btns">${others}</div>` : ''}
+    </div>`;
 }
 
 /**

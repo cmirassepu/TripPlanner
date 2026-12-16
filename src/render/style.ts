@@ -271,6 +271,12 @@ details.folded[open]>summary{margin-bottom:.35rem}
 .bk .ic{width:40px;height:40px;border-radius:50%;background:var(--a-soft);color:var(--a-ink);display:grid;place-items:center}
 .bk .ic svg{width:18px;height:18px}
 .btns{display:flex;flex-wrap:wrap;gap:.5rem;margin:.75rem 0}
+.pass{text-align:center;padding:.5rem 0 2rem}
+.pass h1{margin:.2rem 0 1rem}
+.pass .qr{background:#fff;padding:1.25rem;border-radius:1rem;margin:0 auto;width:min(100%,24rem);box-shadow:0 1px 3px rgba(0,0,0,.12)}
+.pass .qr img{display:block;width:100%;height:auto;image-rendering:pixelated}
+.pass .ref{margin:1rem 0 .2rem;font:700 2rem/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
+.pass .btns{justify-content:center;margin-top:1.25rem}
 .btn{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem 1rem;border-radius:2rem;background:var(--a);color:#fff;font-weight:700;font-size:.9rem;text-decoration:none}
 .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink)}
 .btn svg{width:15px;height:15px}

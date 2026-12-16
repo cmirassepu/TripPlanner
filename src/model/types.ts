@@ -278,6 +278,31 @@ export interface InsurancePhone {
   number: string;
 }
 
+/**
+ * Un pase que se enseña en un mostrador, uno por viajero: la tarjeta de
+ * llegada de un país, por ejemplo. Sale en «Bookings» el día `date` y en
+ * «All bookings»; cada viajero tiene su propia pantalla con el QR a pantalla
+ * completa, que es lo que hay que poner delante del lector.
+ */
+export interface Pass {
+  id: string;
+  title: Localized;
+  /** ISO YYYY-MM-DD: el día en que se enseña. */
+  date: string;
+  /** Cómo y dónde se usa, una idea por línea. */
+  lines?: Localized[];
+  holders: PassHolder[];
+}
+
+export interface PassHolder {
+  /** El nombre como se le llama («Carlos»), no el del pasaporte. */
+  name: string;
+  /** El número del pase: se enseña en grande por si el lector no lee el QR. */
+  ref?: string | null;
+  /** La imagen del QR, como `data:image/png;base64,...`, para que funcione sin red. */
+  code: string;
+}
+
 export interface TripPayload {
   title: Localized;
   startDate: string;
@@ -301,6 +326,8 @@ export interface TripPayload {
   checklists?: Checklist[];
   /** Los seguros del viaje. Salen al final de «All bookings» y en la copia impresa. */
   insurance?: Insurance[];
+  /** Pases con QR, uno por viajero (la tarjeta de llegada de un país). Salen en «Bookings». */
+  passes?: Pass[];
 }
 
 /**

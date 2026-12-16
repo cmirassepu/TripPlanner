@@ -24,8 +24,46 @@ export function validatePlan(plan: TripPayload): Issue[] {
   validateAudio(plan, issues);
   validateChecklists(plan, issues);
   validateInsurance(plan, issues);
+  validatePasses(plan, issues);
 
   return issues;
+}
+
+/**
+ * Los pases con QR. Sin la imagen o con un enlace de red en vez de un `data:`
+ * URI, el QR no saldría justo donde hace falta: en el control, sin cobertura.
+ */
+function validatePasses(plan: TripPayload, issues: Issue[]): void {
+  if (plan.passes == null) return;
+  if (!Array.isArray(plan.passes)) {
+    issues.push(issue('E111', 'passes', 'tiene que ser una lista'));
+    return;
+  }
+  const ids = new Set<string>();
+  plan.passes.forEach((pass, i) => {
+    const path = typeof pass?.id === 'string' && pass.id ? `passes.${pass.id}` : `passes[${i}]`;
+    if (!pass?.id || pass.title == null || !pass.date) {
+      issues.push(issue('E100', path, 'hacen falta id, title y date'));
+      return;
+    }
+    if (ids.has(pass.id)) issues.push(issue('E104', path, `el pase "${pass.id}" está repetido`));
+    ids.add(pass.id);
+    checkLocalized(plan, pass.title, `${path}.title`, issues);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(pass.date)) {
+      issues.push(issue('E111', `${path}.date`, `tiene que ser YYYY-MM-DD; llegó ${JSON.stringify(pass.date)}`));
+    }
+    if (!Array.isArray(pass.holders) || pass.holders.length === 0) {
+      issues.push(issue('E100', `${path}.holders`, 'hace falta al menos un viajero'));
+      return;
+    }
+    pass.holders.forEach((h, j) => {
+      const hp = `${path}.holders[${j}]`;
+      if (typeof h?.name !== 'string' || !h.name.trim()) issues.push(issue('E100', `${hp}.name`, 'falta el nombre'));
+      if (typeof h?.code !== 'string' || !/^data:image\/(png|jpeg|gif|webp|svg\+xml)[;,]/.test(h.code)) {
+        issues.push(issue('E111', `${hp}.code`, 'tiene que ser la imagen del QR como data:image/...'));
+      }
+    });
+  });
 }
 
 /**

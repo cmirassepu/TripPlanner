@@ -8,7 +8,7 @@
  */
 
 import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks, loadExpenses, saveExpenses, loadNotes, saveNotes } from '../store/db.ts';
-import { addExpense, removeExpense, type ExpenseState } from '../core/expenses.ts';
+import { addExpense, removeExpense, updateExpense, type ExpenseState } from '../core/expenses.ts';
 import { formatClock } from '../core/time.ts';
 import { addNote, editNote, removeNote, markBackedUp, journalText, journalFileName, type NoteState } from '../core/notes.ts';
 import { computeSchedule } from '../core/schedule.ts';
@@ -51,6 +51,7 @@ import { validateFile } from '../validate/validate.ts';
 
 const CLOCK_KEY = 'guia-viaje:clock';
 const SHOW_PAST_KEY = 'guia-viaje:bookings-show-past';
+const HIDE_SPENT_KEY = 'guia-viaje:hide-expenses';
 const SPIKE_KEY = 'guia-viaje:spike-started';
 const TEXT_SIZE_KEY = 'guia-viaje:text-size';
 
@@ -108,6 +109,7 @@ async function start(): Promise<void> {
     expenses: null,
     notes: null,
     showPast: localStorage.getItem(SHOW_PAST_KEY) === '1',
+    hideSpent: localStorage.getItem(HIDE_SPENT_KEY) === '1',
   };
 
   initPlayer({
@@ -731,21 +733,32 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       break;
 
     case 'spend-open':
-      openSpend();
+      openSpend(null);
+      break;
+
+    case 'spend-edit':
+      openSpend(el.dataset.id ?? null);
       break;
 
     case 'spend-cancel':
-      document.querySelector<HTMLDialogElement>('#spend')?.close();
+      spendDialog()?.close();
       break;
 
     case 'spend-remove': {
-      const item = state.expenses?.items.find((x) => x.id === el.dataset.id);
+      const item = state.expenses?.items.find((x) => x.id === spendDialog()?.dataset.id);
       if (!item || !state.expenses || !state.plan) break;
       const what = item.what || 'this expense';
-      if (!confirm(`Remove ${what} (${formatMoney(item.local, state.plan.currency, state.rate ?? undefined)})?`)) break;
+      if (!confirm(`Delete ${what} (${formatMoney(item.local, state.plan.currency, state.rate ?? undefined)})?`)) break;
+      spendDialog()?.close();
       await changeExpenses(removeExpense(state.expenses, item.id));
       break;
     }
+
+    case 'spend-hide':
+      state.hideSpent = !state.hideSpent;
+      localStorage.setItem(HIDE_SPENT_KEY, state.hideSpent ? '1' : '0');
+      render();
+      break;
 
     /* Diario */
     case 'note-open':
@@ -913,7 +926,7 @@ function onSubmit(event: Event): void {
   const form = event.target as HTMLFormElement;
   if (form.dataset.form === 'expense') {
     event.preventDefault();
-    saveSpend(form.querySelector('input')?.value ?? '');
+    saveSpend(form);
     return;
   }
   if (form.dataset.form === 'note') {
@@ -979,33 +992,87 @@ function converted(): { local: number; home: number } | null {
 }
 
 /**
- * Abre el diálogo del concepto con la cantidad del conversor. El foco se pone
- * dentro del mismo toque: iOS sólo abre el teclado así.
+ * El diálogo de un gasto. Vive fuera de `#app`: el cambio que llega de internet
+ * repinta la pantalla, y lo cerraría a medio escribir.
+ *
+ * Nuevo: la cantidad sale del conversor y se pide el concepto y el día (hoy,
+ * salvo que se cambie). Ya apuntado: se puede cambiar también la cantidad, y
+ * borrarlo.
  */
-function openSpend(): void {
-  const amount = converted();
-  const dialog = document.querySelector<HTMLDialogElement>('#spend');
-  if (!amount || !dialog || !state.plan) return;
-  const shown = dialog.querySelector<HTMLElement>('[data-spend-amount]');
-  if (shown) {
-    shown.innerHTML = `${escapeText(formatMoney(amount.local, state.plan.currency, state.rate ?? undefined))} <small>${escapeText(
+function spendEl(): HTMLDialogElement {
+  const el = document.createElement('dialog');
+  el.id = 'spend';
+  el.className = 'spend';
+  el.innerHTML = `<form data-form="expense">
+      <p class="eyebrow" data-spend-title></p>
+      <p class="amt" data-spend-amount></p>
+      <label class="fld amtfld"><span>Amount</span><span class="in"><input name="local" inputmode="decimal" autocomplete="off" enterkeyhint="done"><span class="code" data-spend-code></span></span></label>
+      <label class="fld"><span>What was it?</span><input name="what" placeholder="Taxi, dinner…" autocomplete="off" enterkeyhint="done"></label>
+      <label class="fld"><span>Day</span><input name="date" type="date" required></label>
+      <div class="btns"><button type="button" class="btn ghost del" data-act="spend-remove">Delete</button><span class="grow"></span><button type="button" class="btn ghost" data-act="spend-cancel">Cancel</button><button class="btn" type="submit">Save</button></div>
+    </form>`;
+  return el;
+}
+
+const spendDialog = () => document.querySelector<HTMLDialogElement>('#spend');
+
+/** Abre el diálogo: `id` es el gasto que se cambia, o `null` para uno nuevo con lo del conversor. El foco, dentro del toque. */
+function openSpend(id: string | null): void {
+  const dialog = spendDialog();
+  const plan = state.plan;
+  if (!dialog || !plan || !state.expenses) return;
+  const item = id ? state.expenses.items.find((x) => x.id === id) : undefined;
+  const amount = item ? null : converted();
+  if (!item && !amount) return;
+
+  dialog.dataset.id = item?.id ?? '';
+  const field = (name: string) => dialog.querySelector<HTMLInputElement>(`input[name="${name}"]`)!;
+  dialog.querySelector('[data-spend-title]')!.textContent = item ? 'Change expense' : 'Add expense';
+  dialog.querySelector<HTMLElement>('[data-spend-code]')!.textContent = plan.currency;
+  // Nuevo: la cantidad se enseña grande y no se toca aquí. Al cambiar uno: es un campo.
+  const shown = dialog.querySelector<HTMLElement>('[data-spend-amount]')!;
+  shown.hidden = !amount;
+  if (amount) {
+    shown.innerHTML = `${escapeText(formatMoney(amount.local, plan.currency, state.rate ?? undefined))} <small>${escapeText(
       formatMoney(amount.home, HOME_CURRENCY),
     )}</small>`;
   }
-  const input = dialog.querySelector('input');
-  if (input) input.value = '';
+  dialog.querySelector<HTMLElement>('.amtfld')!.hidden = !item;
+  dialog.querySelector<HTMLElement>('.del')!.hidden = !item;
+  field('local').value = item ? String(Number(item.local.toFixed(2))) : '';
+  field('what').value = item?.what ?? '';
+  field('date').value = item?.date ?? today(state.clock);
   dialog.showModal();
-  input?.focus();
+  (item ? field('local') : field('what')).focus();
 }
 
-/** Guarda el gasto y deja el conversor vacío para el siguiente. */
-function saveSpend(what: string): void {
+/** Guarda el gasto, nuevo o cambiado. Uno nuevo deja el conversor vacío para el siguiente. */
+function saveSpend(form: HTMLFormElement): void {
+  const dialog = spendDialog();
+  const data = new FormData(form);
+  const what = String(data.get('what') ?? '');
+  const date = String(data.get('date') ?? '') || today(state.clock);
+  const id = dialog?.dataset.id;
+  if (!state.expenses) return;
+
+  if (id) {
+    const local = parseAmount(String(data.get('local') ?? ''));
+    if (local === null || !(local > 0)) {
+      alert('Type an amount above zero.');
+      return;
+    }
+    dialog?.close();
+    (document.activeElement as HTMLElement | null)?.blur();
+    void changeExpenses(updateExpense(state.expenses, id, { what, date, local }));
+    return;
+  }
+
   const amount = converted();
-  document.querySelector<HTMLDialogElement>('#spend')?.close();
-  if (!amount || !state.expenses) return;
+  dialog?.close();
+  if (!amount) return;
   const next = addExpense(state.expenses, {
     id: `x${Date.now().toString(36)}`,
-    date: today(state.clock),
+    date,
     time: formatClock(nowMinutes(state.clock)),
     what,
     ...amount,
@@ -1316,7 +1383,7 @@ function initFloating(): void {
   nowEl.setAttribute('aria-label', 'Go to now in today’s plan');
   nowEl.className = 'glass';
   nowEl.innerHTML = ICONS.clock;
-  document.body.append(pullEl, nowEl, noteEl());
+  document.body.append(pullEl, nowEl, noteEl(), spendEl());
 }
 
 /**

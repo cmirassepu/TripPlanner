@@ -104,9 +104,14 @@ Do not reopen these unless the user does.
   is never overwritten automatically; "Use official" brings the ECB rate back.
 - **Expenses are kept on the phone, like checklist ticks.** "Add as expense" under the
   converter asks only for a concept; each expense stores the amount in both currencies
-  at that moment's rate, the date and the time. They live in IndexedDB (`meta`, key
-  `expenses:<tripId>`), survive loading a new trip file and are not shared between
-  phones.
+  at that moment's rate, the date and the time; the day can be changed in the same
+  dialog (today by default). Tapping a recorded expense opens it to change the
+  amount, concept or day (the euros are recalculated at that expense's own rate,
+  not today's) or to delete it. The list is grouped by day, newest first, and
+  "Hide expenses" folds it away leaving the total (kept in `localStorage`). The
+  dialog lives outside `#app`, like the note's, so a repaint does not close it. They
+  live in IndexedDB (`meta`, key `expenses:<tripId>`), survive loading a new trip file
+  and are not shared between phones.
 - **Passport copies are in the trip file, not on paper from the app.** `payload.passports`
   holds each traveller's data page as a `data:image/jpeg` URI, with the number and
   expiry. They sit at the end of "All bookings", next to the insurance, and never go

@@ -192,6 +192,8 @@ export interface AppState {
   expenses: ExpenseState | null;
   /** Las notas del diario del viaje abierto. `null` hasta leerlas. */
   notes: NoteState | null;
+  /** La lista de gastos de Money, escondida (queda el total). Vive en el teléfono (`localStorage`). */
+  hideSpent: boolean;
   /** «All bookings» enseña también las ya pasadas. Vive en el teléfono (`localStorage`). */
   showPast: boolean;
 }

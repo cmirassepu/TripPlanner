@@ -1330,29 +1330,27 @@ export function moneyScreen(state: AppState): string {
 
   const items = state.expenses?.items ?? [];
   const both = (t: { local: number; home: number }) => `${formatMoney(t.local, local, rate ?? undefined)} · ${formatMoney(t.home, home)}`;
-  const spent = items.length
-    ? `<div class="section"><h2>Spent</h2><span class="meta">${esc(both(totals(items)))}</span></div>
-      ${expenseDays(items)
-        .map(
-          (d) => `<h3 class="spend-day"><span>${esc(niceDate(d.date))}</span><span>${esc(both(d))}</span></h3>
+  // Por días, el más reciente arriba. Tocar un gasto lo abre para cambiarlo o
+  // borrarlo (el diálogo vive fuera de `#app`, en app.ts).
+  const days = expenseDays(items)
+    .map(
+      (d) => `<h3 class="spend-day"><span>${esc(niceDate(d.date))}</span><span>${esc(both(d))}</span></h3>
         <ul class="glance spent">${d.items
           .map(
-            (x) => `<li><span class="w"><b>${esc(x.what || 'No description')}</b><small>${esc(x.time)}</small></span>
-              <span class="a"><b>${esc(formatMoney(x.local, local, rate ?? undefined))}</b><small>${esc(formatMoney(x.home, home))}</small></span>
-              <button class="drop" data-act="spend-remove" data-id="${esc(x.id)}" aria-label="Remove ${esc(x.what || 'expense')}">${ICONS.close}</button></li>`,
+            (x) => `<li><button data-act="spend-edit" data-id="${esc(x.id)}" aria-label="Change ${esc(x.what || 'expense')}">
+              <span class="w"><b>${esc(x.what || 'No description')}</b><small>${esc(x.time)}</small></span>
+              <span class="a"><b>${esc(formatMoney(x.local, local, rate ?? undefined))}</b><small>${esc(formatMoney(x.home, home))}</small></span></button></li>`,
           )
           .join('')}</ul>`,
-        )
-        .join('')}`
+    )
+    .join('');
+  const spent = items.length
+    ? `<div class="section"><h2>Spent</h2><span class="meta">${esc(both(totals(items)))}</span></div>
+      <button class="chip hidespend" data-act="spend-hide" aria-pressed="${state.hideSpent}">${
+        state.hideSpent ? `Show expenses · ${items.length}` : 'Hide expenses'
+      }</button>
+      ${state.hideSpent ? '' : days}`
     : '';
-
-  // El diálogo para el concepto: la cantidad la pone app.ts al abrirlo.
-  const dialog = `<dialog class="spend" id="spend"><form data-form="expense">
-      <p class="eyebrow">Add expense</p>
-      <p class="amt" data-spend-amount></p>
-      <input name="what" placeholder="What was it?" autocomplete="off" enterkeyhint="done" aria-label="What was it?">
-      <div class="btns"><button type="button" class="btn ghost" data-act="spend-cancel">Cancel</button><button class="btn" type="submit">Save</button></div>
-    </form></dialog>`;
 
   return `<div class="bar">${backLink(routeHash({ name: 'trip', tripId: route.tripId }), 'Back')}</div>
     <h1>Money</h1>
@@ -1367,8 +1365,7 @@ export function moneyScreen(state: AppState): string {
       )} you get for 1 ${esc(home)} to convert with that instead.</p>
       <form class="add" data-form="rate"><input name="rate" inputmode="decimal" autocomplete="off" enterkeyhint="done" placeholder="${esc(
         local,
-      )} for 1 ${esc(home)}" aria-label="${esc(local)} for 1 ${esc(home)}"><button class="btn ghost" type="submit">Set</button></form></details>
-    ${dialog}`;
+      )} for 1 ${esc(home)}" aria-label="${esc(local)} for 1 ${esc(home)}"><button class="btn ghost" type="submit">Set</button></form></details>`;
 }
 
 /* ── Hotel ───────────────────────────────────────────────────────────── */

@@ -512,13 +512,12 @@ a.listrow{display:grid;grid-template-columns:1fr auto;gap:.8rem;align-items:cent
 .addspend:disabled{opacity:.35}
 .spend-day{display:flex;justify-content:space-between;gap:.6rem;margin:1rem .2rem .35rem;font-size:.85rem;font-variant-numeric:tabular-nums}
 .spend-day span:last-child{font-weight:400;color:var(--muted)}
-.glance.spent li{align-items:center;gap:.6rem;padding:.5rem 0 .5rem 1rem}
+.glance.spent li{padding:0}
 .glance.spent li span{font-weight:400}
 .glance.spent .w{flex:1;min-width:0}
 .glance.spent .w b,.glance.spent .a b{display:block;font-weight:700;color:var(--ink)}
 .glance.spent .a{text-align:right}
 .glance.spent small{display:block;font-size:.78rem;color:var(--muted)}
-.glance.spent .drop{width:2.4rem}
 dialog.spend{border:none;border-radius:1.2rem;padding:1.2rem;margin:calc(var(--safe-top) + 4rem) auto auto;width:min(22rem,calc(100% - 2rem));box-sizing:border-box;background:var(--card);color:var(--ink);box-shadow:0 12px 40px rgba(30,28,24,.3)}
 dialog.spend::backdrop{background:rgba(30,28,24,.4)}
 dialog.spend .amt{margin:.2rem 0 .9rem;font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
@@ -526,15 +525,22 @@ dialog.spend .amt small{font-size:1rem;font-weight:500;color:var(--muted)}
 dialog.spend input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:1rem;color:inherit;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.8rem;background:var(--bg)}
 dialog.spend input:focus{outline:none;border-color:var(--a)}
 dialog.spend .btns{justify-content:flex-end;margin:1rem 0 0}
+dialog.spend .fld{display:block;margin:.6rem 0 0}
+dialog.spend .fld>span:first-child{display:block;font-size:.78rem;font-weight:700;color:var(--muted);margin:0 0 .25rem .2rem}
+dialog.spend .fld[hidden],dialog.spend .amt[hidden],dialog.spend .del[hidden]{display:none}
+dialog.spend .fld .in{display:flex;align-items:center;gap:.5rem}
+dialog.spend .fld .code{font-size:.85rem;font-weight:700;color:var(--muted)}
+dialog.spend input[type=date]{-webkit-appearance:none;appearance:none;min-height:2.75rem;text-align:left}
+dialog.spend .btns .grow{flex:1}
+dialog.spend .del{color:#b3261e}
+.hidespend{margin:.2rem 0 .3rem}
+.glance.spent li>button{display:flex;align-items:center;gap:.6rem;width:100%;padding:.6rem 1rem}
 .dayhead{display:flex;align-items:flex-start;gap:.6rem}
 .dayhead h1{flex:1;min-width:0}
 .jot{flex:none;width:44px;height:44px;margin-top:.15rem;border-radius:50%;display:grid;place-items:center;background:var(--a);color:#fff;box-shadow:0 2px 8px rgb(0 0 0/.12)}
 .jot svg{width:20px;height:20px}
 dialog.note textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:1rem;line-height:1.4;color:inherit;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.8rem;background:var(--bg);resize:vertical}
 dialog.note textarea:focus{outline:none;border-color:var(--a)}
-dialog.note .btns .grow{flex:1}
-dialog.note .del{color:#b3261e}
-dialog.note .del[hidden]{display:none}
 .sect-body>ul.jnotes{list-style:none;margin:0;padding:0;font-size:inherit}
 .sect-body>ul.jnotes>li{margin:0;border-bottom:1px solid var(--line)}
 .jnotes button{display:grid;gap:.15rem;width:100%;text-align:left;padding:.6rem 0}

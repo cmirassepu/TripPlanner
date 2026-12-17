@@ -5,7 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 
-import { addExpense, removeExpense, totals, expenseDays, normalizeExpenses, emptyExpenses, type Expense } from '../src/core/expenses.ts';
+import { addExpense, removeExpense, updateExpense, totals, expenseDays, normalizeExpenses, emptyExpenses, type Expense } from '../src/core/expenses.ts';
 
 const e = (id: string, date: string, time: string, local: number, what = ''): Expense => ({
   id,
@@ -48,5 +48,13 @@ describe('gastos', () => {
     assert.deepEqual(normalizeExpenses('t', undefined), emptyExpenses('t'));
     const s = normalizeExpenses('t', { items: [e('a', '2026-12-19', '10:00', 100), { id: 'roto' }] });
     assert.deepEqual(s.items.map((x) => x.id), ['a']);
+  });
+  test('cambiar un gasto: concepto, día y cantidad, con su cambio de entonces', () => {
+    let s = addExpense(emptyExpenses('t'), { id: 'a', date: '2026-12-19', time: '10:00', what: 'Taxi', local: 360, home: 10 });
+    s = updateExpense(s, 'a', { what: ' Tuk-tuk ', date: '2026-12-18', local: 720 });
+    assert.deepEqual(s.items[0], { id: 'a', date: '2026-12-18', time: '10:00', what: 'Tuk-tuk', local: 720, home: 20 });
+    assert.equal(updateExpense(s, 'a', { local: 0 }), s, 'una cantidad de cero no vale');
+    assert.equal(updateExpense(s, 'a', { date: 'ayer' }).items[0].date, '2026-12-18', 'una fecha mal escrita no se guarda');
+    assert.equal(updateExpense(s, 'zz', { what: 'x' }), s);
   });
 });

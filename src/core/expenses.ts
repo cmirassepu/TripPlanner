@@ -57,6 +57,31 @@ export function addExpense(state: ExpenseState, expense: Expense): ExpenseState 
   return { ...state, items: [...state.items, { ...expense, what: expense.what.trim() }] };
 }
 
+/**
+ * Cambiar un gasto ya apuntado: el concepto, el día o la cantidad. Los euros
+ * se recalculan con el cambio que tenía el gasto, no con el de hoy: si no, un
+ * retoque del concepto movería el total.
+ */
+export function updateExpense(
+  state: ExpenseState,
+  id: string,
+  changes: { what?: string; date?: string; local?: number },
+): ExpenseState {
+  const old = state.items.find((e) => e.id === id);
+  if (!old) return state;
+  const local = changes.local ?? old.local;
+  if (!(local > 0)) return state;
+  const date = changes.date && /^\d{4}-\d{2}-\d{2}$/.test(changes.date) ? changes.date : old.date;
+  const next: Expense = {
+    ...old,
+    what: (changes.what ?? old.what).trim(),
+    date,
+    local,
+    home: old.local > 0 ? (old.home / old.local) * local : old.home,
+  };
+  return { ...state, items: state.items.map((e) => (e.id === id ? next : e)) };
+}
+
 export function removeExpense(state: ExpenseState, id: string): ExpenseState {
   return { ...state, items: state.items.filter((e) => e.id !== id) };
 }

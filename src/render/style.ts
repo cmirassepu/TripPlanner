@@ -314,6 +314,10 @@ details.folded[open]>summary{margin-bottom:.35rem}
 .pass .qr img{display:block;width:100%;height:auto;image-rendering:pixelated}
 .pass .ref{margin:1rem 0 .2rem;font:700 2rem/1.2 ui-monospace,Menlo,Consolas,monospace;letter-spacing:.08em;user-select:all;-webkit-user-select:all}
 .pass .btns{justify-content:center;margin-top:1.25rem}
+.passport .scan{margin:0 -.25rem}
+.passport .scan img{display:block;width:100%;height:auto;border-radius:.6rem;box-shadow:0 1px 3px rgba(0,0,0,.18)}
+.passport dl{display:inline-grid;grid-template-columns:auto auto;gap:.15rem .75rem;text-align:left;margin:.5rem 0 0}
+.passport dt{color:var(--muted)}
 .btn{display:inline-flex;align-items:center;gap:.4rem;padding:.55rem 1rem;border-radius:2rem;background:var(--a);color:#fff;font-weight:700;font-size:.9rem;text-decoration:none}
 .btn.ghost{background:var(--card);border:1px solid var(--line);color:var(--ink)}
 .btn svg{width:15px;height:15px}

@@ -97,6 +97,11 @@ Do not reopen these unless the user does.
   at that moment's rate, the date and the time. They live in IndexedDB (`meta`, key
   `expenses:<tripId>`), survive loading a new trip file and are not shared between
   phones.
+- **Passport copies are in the trip file, not on paper from the app.** `payload.passports`
+  holds each traveller's data page as a `data:image/jpeg` URI, with the number and
+  expiry. They sit at the end of "All bookings", next to the insurance, and never go
+  in the printed copy, the guide or the ebook. The A4 of the three is made apart,
+  in the private folder.
 - **On flight days the departure time leads.** The flight is a `departure` anchor at
   its departure time; the check-in cutoff is a note.
 - **The iOS status bar is opaque** (`apple-mobile-web-app-status-bar-style`

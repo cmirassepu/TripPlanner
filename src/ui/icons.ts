@@ -34,6 +34,7 @@ export const ICONS = {
   close: wrap('<path d="M6 6l12 12M18 6L6 18"/>'),
   tick: wrap('<path d="M5 12.5l4.5 4.5L19 7.5"/>', ' stroke-width="3"'),
   qr: wrap('<path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4z"/><path d="M14 14h2v2h-2zM18 14h2M14 20h2M18 18h2v2"/>'),
+  passport: wrap('<rect x="5" y="3" width="14" height="18" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M9 16h6"/>'),
   shield: wrap('<path d="M12 3l8 3v6c0 4.5-3.4 8-8 9-4.6-1-8-4.5-8-9V6z"/><path d="M9 12l2 2 4-4"/>'),
 } as const;
 

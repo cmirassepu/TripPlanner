@@ -20,6 +20,7 @@ export type Route =
   | { name: 'place'; tripId: string; dayId: string; placeId: string }
   | { name: 'bookings'; tripId: string }
   | { name: 'pass'; tripId: string; passId: string; holder: number }
+  | { name: 'passport'; tripId: string; holder: number }
   | { name: 'lists'; tripId: string }
   | { name: 'list'; tripId: string; listId: string }
   | { name: 'hotel'; tripId: string; stayId: string }
@@ -57,6 +58,14 @@ export function parseRoute(hash: string): Route {
         holder: Number.isFinite(holder) && holder >= 0 ? holder : 0,
       };
     }
+    if (parts[2] === 'passport') {
+      const holder = Number.parseInt(parts[3] ?? '0', 10);
+      return {
+        name: 'passport',
+        tripId: decodeURIComponent(parts[1]),
+        holder: Number.isFinite(holder) && holder >= 0 ? holder : 0,
+      };
+    }
     if (parts[2] === 'lists') {
       const tripId = decodeURIComponent(parts[1]);
       return parts[3] ? { name: 'list', tripId, listId: decodeURIComponent(parts[3]) } : { name: 'lists', tripId };
@@ -90,6 +99,8 @@ export function routeHash(route: Route): string {
       return `#/trip/${encodeURIComponent(route.tripId)}/bookings`;
     case 'pass':
       return `#/trip/${encodeURIComponent(route.tripId)}/pass/${encodeURIComponent(route.passId)}/${route.holder}`;
+    case 'passport':
+      return `#/trip/${encodeURIComponent(route.tripId)}/passport/${route.holder}`;
     case 'lists':
       return `#/trip/${encodeURIComponent(route.tripId)}/lists`;
     case 'list':

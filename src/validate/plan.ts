@@ -25,6 +25,7 @@ export function validatePlan(plan: TripPayload): Issue[] {
   validateChecklists(plan, issues);
   validateInsurance(plan, issues);
   validatePasses(plan, issues);
+  validatePassports(plan, issues);
 
   return issues;
 }
@@ -64,6 +65,42 @@ function validatePasses(plan: TripPayload, issues: Issue[]): void {
       }
     });
   });
+}
+
+/**
+ * Las copias de los pasaportes. Como los pases, la imagen va dentro del
+ * archivo: hace falta justo cuando no hay red. Un pasaporte que caduca antes
+ * de volver es un error; uno que caduca en los seis meses siguientes, un
+ * aviso, porque muchos países piden ese margen al entrar.
+ */
+function validatePassports(plan: TripPayload, issues: Issue[]): void {
+  if (plan.passports == null) return;
+  if (!Array.isArray(plan.passports)) {
+    issues.push(issue('E111', 'passports', 'tiene que ser una lista'));
+    return;
+  }
+  plan.passports.forEach((pp, i) => {
+    const path = `passports[${i}]`;
+    if (typeof pp?.name !== 'string' || !pp.name.trim()) issues.push(issue('E100', `${path}.name`, 'falta el nombre'));
+    if (typeof pp?.image !== 'string' || !/^data:image\/(png|jpeg|webp)[;,]/.test(pp.image)) {
+      issues.push(issue('E111', `${path}.image`, 'tiene que ser la imagen como data:image/...'));
+    }
+    if (pp?.expires != null) {
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(pp.expires)) {
+        issues.push(issue('E111', `${path}.expires`, `tiene que ser YYYY-MM-DD; llegó ${JSON.stringify(pp.expires)}`));
+      } else if (pp.expires <= plan.endDate) {
+        issues.push(issue('E140', `${path}.expires`, `caduca el ${pp.expires}, antes de que acabe el viaje`));
+      } else if (pp.expires < addMonths(plan.endDate, 6)) {
+        issues.push(issue('W270', `${path}.expires`, `caduca el ${pp.expires}: menos de seis meses después del viaje`));
+      }
+    }
+  });
+}
+
+function addMonths(iso: string, months: number): string {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCMonth(d.getUTCMonth() + months);
+  return d.toISOString().slice(0, 10);
 }
 
 /**

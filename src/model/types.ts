@@ -303,6 +303,23 @@ export interface PassHolder {
   code: string;
 }
 
+/**
+ * La copia de la página de datos de un pasaporte, para enseñarla o copiar el
+ * número cuando el original está en la caja fuerte. No sustituye al original.
+ */
+export interface PassportCopy {
+  /** El nombre como se le llama («Carlos»), no el del pasaporte. */
+  name: string;
+  /** La página de datos, como `data:image/jpeg;base64,...`, para que funcione sin red. */
+  image: string;
+  /** El número del pasaporte: sale en grande para copiarlo en un formulario. */
+  number?: string | null;
+  /** País que lo expide («Spain», «Poland»). */
+  country?: string | null;
+  /** ISO YYYY-MM-DD: la fecha de caducidad. */
+  expires?: string | null;
+}
+
 export interface TripPayload {
   title: Localized;
   startDate: string;
@@ -328,6 +345,8 @@ export interface TripPayload {
   insurance?: Insurance[];
   /** Pases con QR, uno por viajero (la tarjeta de llegada de un país). Salen en «Bookings». */
   passes?: Pass[];
+  /** Copias de los pasaportes, una por viajero. Salen en «All bookings», no en la copia impresa. */
+  passports?: PassportCopy[];
 }
 
 /**

@@ -33,6 +33,7 @@ export const CODES = {
   E120: 'ruta por índice',
   E130: 'operación desconocida',
   E131: 'ruta no encontrada',
+  E140: 'pasaporte caducado antes de volver',
 
   // ── Lógica (§10.2) ──
   W211: 'llegada fuera de horario',
@@ -48,6 +49,7 @@ export const CODES = {
   W260: 'se elimina un waypoint con datos del usuario',
   W261: 'travelFrom del sucesor sin actualizar tras un remove',
   W262: 'id reutilizado tras eliminarse',
+  W270: 'pasaporte con menos de seis meses de margen',
 } as const;
 
 export type Code = keyof typeof CODES;

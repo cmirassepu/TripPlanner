@@ -34,6 +34,7 @@ import {
   placeScreen,
   bookingsScreen,
   passScreen,
+  passportScreen,
   listsScreen,
   listScreen,
   moneyScreen,
@@ -409,6 +410,8 @@ function render(onlyIfChanged = false): void {
               ? bookingsScreen(state)
               : state.route.name === 'pass'
                 ? passScreen(state)
+              : state.route.name === 'passport'
+                ? passportScreen(state)
               : state.route.name === 'lists'
                 ? listsScreen(state)
                 : state.route.name === 'list'

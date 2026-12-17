@@ -9,7 +9,7 @@
  * hotel, con la dirección en el idioma local para enseñarla al taxista.
  */
 
-import type { TripPayload, Day, Place, Stay, Booking, Pass, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized, Checklist } from '../model/types.ts';
+import type { TripPayload, Day, Place, Stay, Booking, Pass, PassportCopy, Note, Photo, Coords, MapBounds, Directions, AudioTrack, Localized, Checklist } from '../model/types.ts';
 import type { AppState } from './state.ts';
 import { routeHash, today, nowMinutes, neighbours, type Route, type DayTab, type NearbyFilter } from './state.ts';
 import { computeSchedule, type Schedule } from '../core/schedule.ts';
@@ -983,7 +983,66 @@ export function bookingsScreen(state: AppState): string {
         ? shown.map((c) => (c.until < todayIso ? `<div class="bk-past">${c.html}</div>` : c.html)).join('')
         : `<p class="empty">${cards.length ? 'All bookings are in the past.' : 'No bookings yet.'}</p>`
     }
+    ${passportSection(plan, route.tripId)}
     ${insuranceSection(plan)}`;
+}
+
+/**
+ * Las copias de los pasaportes, al final de «All bookings» junto al seguro:
+ * sirven cualquier día, no uno concreto. Un botón por viajero.
+ */
+function passportSection(plan: TripPayload, tripId: string): string {
+  const list = plan.passports ?? [];
+  if (!list.length) return '';
+  const buttons = list
+    .map(
+      (pp, i) =>
+        `<a class="btn ghost" href="${esc(routeHash({ name: 'passport', tripId, holder: i }))}">${ICONS.passport} ${esc(pp.name)}</a>`,
+    )
+    .join('');
+  return `<div class="section"><h2>Passports</h2></div>
+    <div class="panel bk passports"><div class="ic">${ICONS.passport}</div><div>
+      <p class="eyebrow">Copies</p>
+      <h3>Passport data pages</h3>
+      <div class="btns">${buttons}</div>
+      <ul><li>A copy is not valid for travel: carry the original at immigration, hotel check-in and rentals.</li></ul>
+    </div></div>`;
+}
+
+/**
+ * La copia del pasaporte de un viajero, a todo el ancho para leerla de cerca
+ * (se puede ampliar con dos dedos). Debajo, el número en grande para copiarlo
+ * en el formulario de un hotel, y los demás viajeros a un toque.
+ */
+export function passportScreen(state: AppState): string {
+  const plan = state.plan;
+  const route = state.route;
+  if (!plan || route.name !== 'passport') return NOT_FOUND;
+  const list = plan.passports ?? [];
+  const pp: PassportCopy | undefined = list[route.holder];
+  if (!pp) return `<p class="empty">Passport not found.</p>`;
+
+  const others = list
+    .map((p, i) =>
+      i === route.holder
+        ? `<span class="btn">${esc(p.name)}</span>`
+        : `<a class="btn ghost" href="${esc(routeHash({ ...route, holder: i }))}">${esc(p.name)}</a>`,
+    )
+    .join('');
+  const facts = [
+    pp.country ? `<dt>Issued by</dt><dd>${esc(pp.country)}</dd>` : '',
+    pp.expires ? `<dt>Expires</dt><dd>${esc(longDate(pp.expires, plan.primaryLanguage))}</dd>` : '',
+  ].join('');
+
+  return `<div class="bar">${backLink(routeHash({ name: 'bookings', tripId: route.tripId }), 'Bookings')}</div>
+    <div class="pass passport">
+      <p class="eyebrow">Passport copy</p>
+      <h1>${esc(pp.name)}</h1>
+      <div class="scan"><img src="${esc(pp.image)}" alt="Passport data page of ${esc(pp.name)}"></div>
+      ${pp.number ? `<p class="ref">${esc(pp.number)}</p>` : ''}
+      ${facts ? `<dl>${facts}</dl>` : ''}
+      ${list.length > 1 ? `<div class="btns">${others}</div>` : ''}
+    </div>`;
 }
 
 /**

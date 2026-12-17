@@ -11,6 +11,7 @@ import type { StorageStatus } from '../store/install.ts';
 import type { ChecklistState } from '../core/checklists.ts';
 import type { Rate } from '../core/money.ts';
 import type { ExpenseState } from '../core/expenses.ts';
+import type { NoteState } from '../core/notes.ts';
 import { parseClock, type Minutes } from '../core/time.ts';
 
 export type Route =
@@ -189,6 +190,8 @@ export interface AppState {
   money: { amount: string; side: 'local' | 'home' };
   /** Lo gastado en el viaje abierto. `null` hasta leerlo. */
   expenses: ExpenseState | null;
+  /** Las notas del diario del viaje abierto. `null` hasta leerlas. */
+  notes: NoteState | null;
   /** «All bookings» enseña también las ya pasadas. Vive en el teléfono (`localStorage`). */
   showPast: boolean;
 }

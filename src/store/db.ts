@@ -15,6 +15,7 @@ import type { Journal } from '../journal/types.ts';
 import type { DocsPayload } from '../model/docs.ts';
 import { normalizeChecks, type ChecklistState } from '../core/checklists.ts';
 import { normalizeExpenses, type ExpenseState } from '../core/expenses.ts';
+import { normalizeNotes, type NoteState } from '../core/notes.ts';
 
 const DB_NAME = 'guia-viaje';
 const DB_VERSION = 2;
@@ -210,3 +211,16 @@ export async function loadExpenses(db: IDBDatabase, tripId: string): Promise<Exp
 
 export const saveExpenses = (db: IDBDatabase, state: ExpenseState) =>
   put(db, STORES.meta, { key: expensesKey(state.tripId), state });
+
+/* ── Diario ──────────────────────────────────────────────────────────── */
+
+/** Las notas del diario, un registro por viaje en `meta`, aparte del plan como los gastos. */
+const notesKey = (tripId: string) => `notes:${tripId}`;
+
+export async function loadNotes(db: IDBDatabase, tripId: string): Promise<NoteState> {
+  const record = await get<{ key: string; state: NoteState }>(db, STORES.meta, notesKey(tripId));
+  return normalizeNotes(tripId, record?.state);
+}
+
+export const saveNotes = (db: IDBDatabase, state: NoteState) =>
+  put(db, STORES.meta, { key: notesKey(state.tripId), state });

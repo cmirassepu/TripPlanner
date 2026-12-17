@@ -7,9 +7,11 @@
  * es la posición del scroll, porque `innerHTML` la pierde.
  */
 
-import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks, loadExpenses, saveExpenses } from '../store/db.ts';
+import { openDb, savePlan, allPlans, saveJournal, loadJournal, saveAudio, loadAudio, audioNames, clearAudio, loadChecks, saveChecks, loadExpenses, saveExpenses, loadNotes, saveNotes } from '../store/db.ts';
 import { addExpense, removeExpense, type ExpenseState } from '../core/expenses.ts';
 import { formatClock } from '../core/time.ts';
+import { addNote, editNote, removeNote, markBackedUp, journalText, journalFileName, type NoteState } from '../core/notes.ts';
+import { computeSchedule } from '../core/schedule.ts';
 import { toggle, addItem, removeItem, clearTicks, moveItem, setHideDone, type ChecklistState } from '../core/checklists.ts';
 import { initPlayer, playTrack } from './player.ts';
 import { HOME_CURRENCY, formatMoney, ecbUrl, rateFromEcb, readRate, rateKey, rateIsStale, parseAmount, plainAmount, toHome, toLocal, type Rate } from '../core/money.ts';
@@ -104,6 +106,7 @@ async function start(): Promise<void> {
     rateLoading: false,
     money: { amount: '', side: 'local' },
     expenses: null,
+    notes: null,
     showPast: localStorage.getItem(SHOW_PAST_KEY) === '1',
   };
 
@@ -322,6 +325,7 @@ async function show(): Promise<void> {
   // Lo marcado en las listas: un registro pequeño, se lee al entrar en el viaje.
   if (tripId && state.checks?.tripId !== tripId) state.checks = await loadChecks(db, tripId);
   if (tripId && state.expenses?.tripId !== tripId) state.expenses = await loadExpenses(db, tripId);
+  if (tripId && state.notes?.tripId !== tripId) state.notes = await loadNotes(db, tripId);
   // El cambio de moneda vive en el teléfono, no en el archivo del viaje.
   state.rate = state.plan ? readRate(localStorage.getItem(rateKey(state.plan.currency))) : null;
 
@@ -743,6 +747,39 @@ async function act(action: string, el: HTMLElement): Promise<void> {
       break;
     }
 
+    /* Diario */
+    case 'note-open':
+      openNote(null, el.dataset.day ?? '');
+      break;
+
+    case 'note-edit':
+      openNote(el.dataset.id ?? null, '');
+      break;
+
+    case 'note-cancel': {
+      // Un toque en falso no debe tirar un párrafo dictado.
+      const d = noteDialog();
+      const written = d?.querySelector('textarea')?.value.trim() ?? '';
+      const before = state.notes?.items.find((n) => n.id === d?.dataset.id)?.text ?? '';
+      if (written && written !== before && !confirm('Discard what you wrote?')) break;
+      closeNote(true);
+      break;
+    }
+
+    case 'note-delete': {
+      const id = noteDialog()?.dataset.id;
+      if (!id || !state.notes) break;
+      if (!confirm('Delete this note? It cannot be undone.')) break;
+      closeNote(true);
+      await changeNotes(removeNote(state.notes, id));
+      break;
+    }
+
+    case 'notes-backup':
+      // Sin `await` antes: iOS sólo abre el menú de compartir dentro del toque.
+      backupNotes();
+      break;
+
     case 'top':
       window.scrollTo({ top: 0, behavior: 'smooth' });
       break;
@@ -879,6 +916,11 @@ function onSubmit(event: Event): void {
     saveSpend(form.querySelector('input')?.value ?? '');
     return;
   }
+  if (form.dataset.form === 'note') {
+    event.preventDefault();
+    saveNote(form.querySelector('textarea')?.value ?? '');
+    return;
+  }
   if (form.dataset.form === 'rate') {
     event.preventDefault();
     setManualRate(form.querySelector('input')?.value ?? '');
@@ -907,6 +949,10 @@ function onSubmit(event: Event): void {
  */
 function onInput(event: Event): void {
   const input = event.target as HTMLInputElement;
+  if (input.dataset.note !== undefined) {
+    keepDraft(input.value);
+    return;
+  }
   const side = input.dataset.money;
   if ((side !== 'local' && side !== 'home') || !state.plan) return;
   state.money = { amount: input.value, side };
@@ -1270,7 +1316,7 @@ function initFloating(): void {
   nowEl.setAttribute('aria-label', 'Go to now in today’s plan');
   nowEl.className = 'glass';
   nowEl.innerHTML = ICONS.clock;
-  document.body.append(pullEl, nowEl);
+  document.body.append(pullEl, nowEl, noteEl());
 }
 
 /**
@@ -1297,4 +1343,170 @@ function scrollToNow(smooth: boolean): void {
   if (!line) return;
   const top = line.getBoundingClientRect().top + window.scrollY - innerHeight * 0.3;
   window.scrollTo({ top: Math.max(0, top), behavior: smooth ? 'smooth' : 'auto' });
+}
+
+/* ── El diario ───────────────────────────────────────────────────────── */
+
+/**
+ * El diálogo de la nota vive fuera de `#app`, como el botón de «ahora»: el
+ * repintado de cada medio minuto lo cerraría con la nota a medio escribir.
+ */
+function noteEl(): HTMLDialogElement {
+  const el = document.createElement('dialog');
+  el.id = 'note';
+  el.className = 'spend note';
+  el.innerHTML = `<form data-form="note">
+      <p class="eyebrow" data-note-when></p>
+      <textarea data-note rows="7" placeholder="What happened? Tap the microphone on the keyboard to dictate." aria-label="Note"></textarea>
+      <div class="btns"><button type="button" class="btn ghost del" data-act="note-delete">Delete</button><span class="grow"></span><button type="button" class="btn ghost" data-act="note-cancel">Cancel</button><button class="btn" type="submit">Save</button></div>
+    </form>`;
+  return el;
+}
+
+const noteDialog = () => document.querySelector<HTMLDialogElement>('#note');
+
+/**
+ * Lo escrito se guarda en el teléfono a cada letra hasta que se guarda la nota:
+ * si iOS cierra la app con el diálogo abierto (pasa al cambiar de app un rato),
+ * al volver a abrir la nota sigue ahí.
+ */
+const DRAFT_KEY = 'note-draft';
+interface Draft {
+  tripId: string;
+  /** La nota que se estaba cambiando, o `null` si era una nueva. */
+  id: string | null;
+  dayId: string;
+  text: string;
+}
+
+function readDraft(): Draft | null {
+  try {
+    return JSON.parse(localStorage.getItem(DRAFT_KEY) ?? 'null') as Draft | null;
+  } catch {
+    return null;
+  }
+}
+
+function keepDraft(text: string): void {
+  const d = noteDialog();
+  if (!d || !('tripId' in state.route)) return;
+  const draft: Draft = { tripId: state.route.tripId, id: d.dataset.id || null, dayId: d.dataset.day ?? '', text };
+  localStorage.setItem(DRAFT_KEY, JSON.stringify(draft));
+}
+
+/** «Sat 19 Dec». */
+const shortDay = (iso: string) =>
+  new Date(`${iso}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }).replace(',', '');
+
+/** Abre una nota nueva para `dayId`, o la nota `id` para cambiarla. El foco, dentro del toque: iOS sólo abre el teclado así. */
+function openNote(id: string | null, dayId: string): void {
+  const d = noteDialog();
+  const notes = state.notes;
+  if (!d || !notes || !('tripId' in state.route)) return;
+  const note = id ? notes.items.find((n) => n.id === id) : undefined;
+  if (id && !note) return;
+  const day = note?.dayId ?? dayId;
+  const draft = readDraft();
+  const sameDraft = draft && draft.tripId === state.route.tripId && draft.id === (id ?? null) && (id || draft.dayId === day);
+
+  d.dataset.id = id ?? '';
+  d.dataset.day = day;
+  const when = d.querySelector<HTMLElement>('[data-note-when]')!;
+  when.textContent = note
+    ? `Note · ${shortDay(note.date)}, ${note.time}${note.stop ? ` · ${note.stop}` : ''}`
+    : `New note · ${shortDay(today(state.clock))}, ${formatClock(nowMinutes(state.clock))}`;
+  d.querySelector<HTMLElement>('.del')!.hidden = !note;
+  const area = d.querySelector('textarea')!;
+  area.value = sameDraft ? draft.text : (note?.text ?? '');
+  d.showModal();
+  area.focus();
+  area.setSelectionRange(area.value.length, area.value.length);
+}
+
+function closeNote(dropDraft: boolean): void {
+  if (dropDraft) localStorage.removeItem(DRAFT_KEY);
+  (document.activeElement as HTMLElement | null)?.blur();
+  noteDialog()?.close();
+}
+
+/** La parada que toca según el reloj: la última a la que ya se ha llegado. Sólo el día de hoy. */
+function stopNow(dayId: string): string | undefined {
+  const plan = state.plan;
+  const day = plan?.days.find((x) => x.id === dayId);
+  if (!plan || !day || day.date !== today(state.clock)) return undefined;
+  const now = nowMinutes(state.clock);
+  const reached = computeSchedule(day).stops.filter((st) => st.arrive <= now);
+  const last = reached[reached.length - 1];
+  return last ? plan.places[last.waypoint.place]?.name : undefined;
+}
+
+const stampNow = () => `${today(state.clock)} ${formatClock(nowMinutes(state.clock))}`;
+
+function saveNote(text: string): void {
+  const d = noteDialog();
+  const notes = state.notes;
+  if (!d || !notes) return;
+  const id = d.dataset.id;
+  const dayId = d.dataset.day ?? '';
+  closeNote(true);
+  if (id) {
+    void changeNotes(editNote(notes, id, text, stampNow()));
+    return;
+  }
+  const stop = stopNow(dayId);
+  const next = addNote(notes, {
+    id: `n${Date.now().toString(36)}`,
+    dayId,
+    date: today(state.clock),
+    time: formatClock(nowMinutes(state.clock)),
+    ...(stop ? { stop } : {}),
+    text,
+  });
+  if (next === notes) return;
+  state.flash = 'Note saved. It is in Journal, at the end of the plan.';
+  void changeNotes(next);
+}
+
+async function changeNotes(next: NoteState): Promise<void> {
+  state.notes = next;
+  render();
+  try {
+    await saveNotes(db, next);
+  } catch {
+    state.flash = 'Could not save the note on this phone. Try again.';
+    render();
+  }
+}
+
+/**
+ * La copia: todo el diario como un archivo de texto, al menú de compartir de
+ * iOS, donde «Guardar en Archivos» lo deja en iCloud Drive. El nombre es
+ * siempre el mismo, así que guardarlo otra vez sustituye al anterior. Sin menú
+ * de compartir (el Mac), se descarga.
+ */
+function backupNotes(): void {
+  const plan = state.plan;
+  const notes = state.notes;
+  if (!plan || !notes || !('tripId' in state.route)) return;
+  const stamp = stampNow();
+  const name = journalFileName(plan, state.route.tripId);
+  const file = new File([journalText(plan, state.route.tripId, notes.items, stamp)], name, { type: 'text/plain' });
+  const done = () => void changeNotes(markBackedUp(state.notes!, stamp));
+
+  if (navigator.canShare?.({ files: [file] })) {
+    navigator.share({ files: [file] }).then(done, (err: unknown) => {
+      // Cerrar el menú sin elegir nada no es un error.
+      if ((err as { name?: string })?.name === 'AbortError') return;
+      state.flash = 'Could not open the share menu. Try again.';
+      render();
+    });
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = name;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  done();
 }

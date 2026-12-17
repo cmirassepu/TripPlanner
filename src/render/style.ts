@@ -526,6 +526,22 @@ dialog.spend .amt small{font-size:1rem;font-weight:500;color:var(--muted)}
 dialog.spend input{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:1rem;color:inherit;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.8rem;background:var(--bg)}
 dialog.spend input:focus{outline:none;border-color:var(--a)}
 dialog.spend .btns{justify-content:flex-end;margin:1rem 0 0}
+.dayhead{display:flex;align-items:flex-start;gap:.6rem}
+.dayhead h1{flex:1;min-width:0}
+.jot{flex:none;width:44px;height:44px;margin-top:.15rem;border-radius:50%;display:grid;place-items:center;background:var(--a);color:#fff;box-shadow:0 2px 8px rgb(0 0 0/.12)}
+.jot svg{width:20px;height:20px}
+dialog.note textarea{display:block;width:100%;box-sizing:border-box;font:inherit;font-size:1rem;line-height:1.4;color:inherit;padding:.65rem .85rem;border:1px solid var(--line);border-radius:.8rem;background:var(--bg);resize:vertical}
+dialog.note textarea:focus{outline:none;border-color:var(--a)}
+dialog.note .btns .grow{flex:1}
+dialog.note .del{color:#b3261e}
+dialog.note .del[hidden]{display:none}
+.sect-body>ul.jnotes{list-style:none;margin:0;padding:0;font-size:inherit}
+.sect-body>ul.jnotes>li{margin:0;border-bottom:1px solid var(--line)}
+.jnotes button{display:grid;gap:.15rem;width:100%;text-align:left;padding:.6rem 0}
+.jnotes .at{font-size:.78rem;font-weight:700;color:var(--a-ink)}
+.jnotes .txt{font-size:.95rem;line-height:1.4;white-space:pre-wrap}
+.journal .backup{margin-top:.9rem}
+.journal .backup .meta{margin-bottom:.5rem}
 @media (prefers-reduced-motion:no-preference){.screen{animation:in .18s ease-out}@keyframes in{from{opacity:.4;transform:translateY(4px)}}}
 button:focus-visible,a:focus-visible{outline:2px solid var(--a);outline-offset:2px}
 `;

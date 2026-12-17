@@ -23,6 +23,7 @@ import { formatBytes, installHint } from '../store/install.ts';
 import { verdict, type ProbeInfo, type ProbeResult } from '../spike/opfs.ts';
 import { ICONS, categoryIcon, legIcon } from './icons.ts';
 import { expenseDays, totals } from '../core/expenses.ts';
+import { notesOfDay } from '../core/notes.ts';
 import { HOME_CURRENCY, formatMoney, plainAmount, parseAmount, toHome, toLocal, quickAmounts, daysApart } from '../core/money.ts';
 import { visibleLists, checkoutStay, scopeOf, tickKey, sectionsOf, progress } from '../core/checklists.ts';
 
@@ -491,7 +492,8 @@ export function dayScreen(state: AppState): string {
       stay?.area,
     )}${pager(plan, route)}</div>
     <p class="eyebrow a">${esc(longDay(day.date))}${stay?.area ? ` · ${esc(stay.area)}` : ''} · ${esc(dayNumber(plan, day))}</p>
-    <h1>${esc(pick(day.title, lang) ?? day.id)}</h1>
+    <div class="dayhead"><h1>${esc(pick(day.title, lang) ?? day.id)}</h1>
+      <button class="jot" data-act="note-open" data-day="${esc(day.id)}" aria-label="Write a note">${ICONS.pen}</button></div>
     <div class="tabs">${tabs}</div>
     ${body}</div>`;
 }
@@ -595,7 +597,39 @@ function timelineBody(state: AppState, plan: TripPayload, tripId: string, day: D
     ${dayMapFigure(state, plan, day)}
     ${deadlinePanel(plan, day, schedule, now)}
     ${dayAudio(state, plan, day)}
-    ${rows.length ? `<ul class="tl">${rows.join('')}</ul>` : '<p class="empty">Nothing planned yet.</p>'}`;
+    ${rows.length ? `<ul class="tl">${rows.join('')}</ul>` : '<p class="empty">Nothing planned yet.</p>'}
+    ${journalFold(state, day)}`;
+}
+
+/**
+ * El diario del día, plegado al final de la línea de tiempo: lo escrito ese
+ * día y el botón de la copia. Sale en todos los días en cuanto hay alguna nota
+ * en el viaje, para poder guardar la copia desde cualquiera.
+ */
+function journalFold(state: AppState, day: Day): string {
+  const notes = state.notes;
+  // Sin notas no sale, salvo que haya una copia que ya no coincide (se borró la última).
+  if (!notes || (!notes.items.length && !(notes.backedUp && notes.unsaved))) return '';
+  const mine = notesOfDay(notes.items, day.id);
+  const list = mine.length
+    ? `<ul class="jnotes">${mine
+        .map((n) => {
+          const when = n.date === day.date ? n.time : `${niceDate(n.date)}, ${n.time}`;
+          return `<li><button data-act="note-edit" data-id="${esc(n.id)}"><span class="at">${esc(when)}${
+            n.stop ? ` · ${esc(n.stop)}` : ''
+          }</span><span class="txt">${esc(n.text)}</span></button></li>`;
+        })
+        .join('')}</ul>`
+    : '<p class="meta">No notes for this day yet.</p>';
+  const [bDate, bTime] = (notes.backedUp ?? '').split(' ');
+  const last = notes.backedUp ? `Last saved to Files ${esc(niceDate(bDate))}, ${esc(bTime ?? '')}` : 'Not saved to Files yet';
+  const pending = notes.backedUp && notes.unsaved ? ` · ${notes.unsaved} change${notes.unsaved === 1 ? '' : 's'} since` : '';
+  const backup = `<div class="backup"><p class="meta">${last}${pending}. Keeps the whole trip’s journal safe in iCloud Drive.</p>
+    <button class="btn ghost" data-act="notes-backup">${ICONS.ext} Save journal to Files</button></div>`;
+  return `<div class="sects day journal">${fold('Journal', list + backup, {
+    count: mine.length,
+    sum: notes.unsaved ? `${notes.unsaved} change${notes.unsaved === 1 ? '' : 's'} not saved to Files` : 'Saved to Files',
+  })}</div>`;
 }
 
 /** La audioguía del día, plegada: en la línea de tiempo sólo ocupa una línea hasta que se abre. */

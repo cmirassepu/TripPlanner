@@ -27,6 +27,16 @@ Do not reopen these unless the user does.
   free mode. The "now" line on the day screen is driven by the clock alone. The
   journal modules under `src/journal/` are still there and tested, but no screen
   uses them.
+- **Journal notes, yes; voice memos, no.** A pencil next to each day's title opens a
+  note (typed, or dictated with the keyboard's microphone), stamped with the date,
+  the time and the stop the clock was at. The notes do not touch the plan. They live
+  in IndexedDB (`meta`, key `notes:<tripId>`; the text being written is also kept in
+  `localStorage` as `note-draft` until it is saved) and appear in a *Journal* fold at
+  the end of that day's *Plan* tab. A web app cannot write to iCloud, so "Save
+  journal to Files" shares the whole journal as one text file (always the same name)
+  for the user to save in iCloud Drive; the fold says how many changes have not been
+  saved yet. Voice memos were discussed and left to the iPhone's Voice Memos app: it
+  keeps recording with the screen locked and syncs to iCloud by itself.
 - **Simple screens, detail one tap away.** Each day has three tabs. *Plan* shows one
   line per stop: time, name, and the deadline that matters; everything else lives on
   the stop's own page. *Nearby* lists every place recorded for the area, planned or

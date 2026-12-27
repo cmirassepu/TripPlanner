@@ -50,7 +50,8 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(
     (async () => {
       const names = await caches.keys();
-      await Promise.all(names.filter((n) => n !== CACHE).map((n) => caches.delete(n)));
+      // Sólo las propias: `tour/` comparte origen y guarda ahí sus audios.
+      await Promise.all(names.filter((n) => n.startsWith('guia-viaje-') && n !== CACHE).map((n) => caches.delete(n)));
       await self.clients.claim();
     })(),
   );
@@ -66,6 +67,8 @@ self.addEventListener('fetch', (event) => {
 
   const url = new URL(request.url);
   if (url.origin !== location.origin) return;
+  // El recorrido de los hoteles tiene su propio service worker.
+  if (url.href.startsWith(`${self.registration.scope}tour/`)) return;
 
   event.respondWith(
     (async () => {

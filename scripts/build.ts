@@ -76,6 +76,19 @@ writeFileSync(
   'utf8',
 );
 
+// El recorrido de los hoteles: una página aparte, con su propio service worker.
+await build({
+  entryPoints: [fileURLToPath(new URL('src/tour/tour.ts', root))],
+  outfile: `${web}tour/tour.js`,
+  bundle: true,
+  format: 'esm',
+  target: ['safari17', 'chrome120'],
+  minify: true,
+  logLevel: 'warning',
+});
+copyFileSync(fileURLToPath(new URL('src/tour/sw.js', root)), `${web}tour/sw.js`);
+copyFileSync(`${web}fonts/bricolage-latin.woff2`, `${web}tour/bricolage-latin.woff2`);
+
 const bundle = statSync(`${web}app.js`).size;
 const css = statSync(`${web}app.css`).size;
 

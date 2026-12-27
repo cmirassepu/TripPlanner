@@ -1,0 +1,14 @@
+{
+  "hotel-demo": {
+    "name": "Hotel Demo",
+    "color": "#1F5F8B",
+    "tour": "seville-demo",
+    "active": true
+  },
+  "hotel-demo-ended": {
+    "name": "Hotel Demo (ended)",
+    "color": "#1F5F8B",
+    "tour": "seville-demo",
+    "active": false
+  }
+}

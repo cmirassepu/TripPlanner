@@ -1,0 +1,145 @@
+{
+  "id": "seville-demo",
+  "title": {
+    "es": "Sevilla en cuatro paradas",
+    "en": "Seville in four stops"
+  },
+  "stops": [
+    {
+      "id": "giralda",
+      "name": {
+        "es": "Catedral y Giralda",
+        "en": "Cathedral and Giralda"
+      },
+      "teaser": {
+        "es": "Un minarete convertido en campanario",
+        "en": "A minaret turned bell tower"
+      },
+      "coords": [
+        37.3861784,
+        -5.9926137
+      ],
+      "walk": null,
+      "script": {
+        "en": "Look up at the tower. You are looking at two buildings, one on top of the other. The lower part is a minaret from the twelfth century, built for the great mosque that stood here. The top, with the bells, was added in the sixteenth century, when the mosque had long since become a cathedral.\n\nInside there is no great staircase. You climb by thirty-five gentle ramps, one after another, with only a few steps at the very end.\n\nBefore you move on, find the statue at the very top. It turns with the wind, and it gave the tower its name: the Giralda.",
+        "es": "Mira hacia arriba. En realidad estás viendo dos edificios, uno encima del otro. La parte de abajo es un alminar del siglo doce, construido para la gran mezquita que había aquí. La parte de arriba, la de las campanas, se añadió en el siglo dieciséis, cuando la mezquita ya era catedral desde hacía mucho.\n\nDentro no hay una gran escalera. Se sube por treinta y cinco rampas suaves, una detrás de otra, con unos pocos escalones al final.\n\nAntes de seguir, busca la estatua que corona la torre. Gira con el viento, y de ella viene el nombre: la Giralda."
+      },
+      "audio": {
+        "es": {
+          "file": "es/giralda.mp3",
+          "seconds": 42,
+          "bytes": 250797,
+          "v": "6dacf523"
+        },
+        "en": {
+          "file": "en/giralda.mp3",
+          "seconds": 37,
+          "bytes": 224013,
+          "v": "8cd77126"
+        }
+      }
+    },
+    {
+      "id": "alcazar",
+      "name": {
+        "es": "Real Alcázar",
+        "en": "Royal Alcázar"
+      },
+      "teaser": {
+        "es": "Un palacio hecho de muchas manos",
+        "en": "A palace made by many hands"
+      },
+      "coords": [
+        37.3830519,
+        -5.9902257
+      ],
+      "walk": 7,
+      "script": {
+        "en": "Behind these walls is a palace that has never really been finished. It began as a Muslim fortress, and each ruler after that added a layer: Gothic halls, Renaissance rooms, gardens.\n\nThe heart of it is the palace of King Pedro, from the thirteen sixties. He was a Christian king, but he wanted the finest craftsmen of his time, and many of them worked in the Islamic tradition. That is why you will find Arabic writing on the walls of a Christian palace.\n\nIf you want to go in, book ahead. Tickets are for a fixed time and they often sell out.",
+        "es": "Detrás de estas murallas hay un palacio que nunca se ha terminado del todo. Empezó como fortaleza musulmana, y cada gobernante añadió después su capa: salas góticas, estancias renacentistas, jardines.\n\nEl corazón es el palacio del rey don Pedro, de la década de mil trescientos sesenta. Era un rey cristiano, pero quería a los mejores artesanos de su tiempo, y muchos trabajaban en la tradición islámica. Por eso hay inscripciones árabes en las paredes de un palacio cristiano.\n\nSi quieres entrar, reserva antes. Las entradas son con hora fija y se agotan a menudo."
+      },
+      "audio": {
+        "es": {
+          "file": "es/alcazar.mp3",
+          "seconds": 43,
+          "bytes": 260733,
+          "v": "268268a5"
+        },
+        "en": {
+          "file": "en/alcazar.mp3",
+          "seconds": 37,
+          "bytes": 220701,
+          "v": "a9974b2e"
+        }
+      }
+    },
+    {
+      "id": "santa-cruz",
+      "name": {
+        "es": "Barrio de Santa Cruz",
+        "en": "Santa Cruz quarter"
+      },
+      "teaser": {
+        "es": "Calles pensadas para la sombra",
+        "en": "Streets made for shade"
+      },
+      "coords": [
+        37.3855,
+        -5.9895
+      ],
+      "walk": 8,
+      "script": {
+        "en": "Put your phone away for a moment after this, because the best way to see Santa Cruz is to get a little lost.\n\nThis was part of the city's Jewish quarter until the attack of thirteen ninety-one, when many of its people were killed or forced to convert. Much of what you see today was tidied up later, but the narrow streets remain.\n\nNotice how cool it is. The lanes are so tight that the sun hardly reaches the ground. In a Seville summer, that is worth more than any view.",
+        "es": "Cuando termines de escuchar esto, guarda un rato el teléfono: la mejor forma de ver Santa Cruz es perderse un poco.\n\nEsto fue parte de la judería de la ciudad hasta el asalto de mil trescientos noventa y uno, cuando muchos de sus vecinos fueron asesinados u obligados a convertirse. Mucho de lo que ves hoy se arregló después, pero las calles estrechas siguen aquí.\n\nFíjate en el fresco que hace. Las calles son tan estrechas que el sol apenas llega al suelo. En un verano sevillano, eso vale más que cualquier vista."
+      },
+      "audio": {
+        "es": {
+          "file": "es/santa-cruz.mp3",
+          "seconds": 38,
+          "bytes": 225453,
+          "v": "55a65554"
+        },
+        "en": {
+          "file": "en/santa-cruz.mp3",
+          "seconds": 32,
+          "bytes": 189453,
+          "v": "5954ea51"
+        }
+      }
+    },
+    {
+      "id": "plaza-espana",
+      "name": {
+        "es": "Plaza de España",
+        "en": "Plaza de España"
+      },
+      "teaser": {
+        "es": "Los brazos abiertos de 1929",
+        "en": "The open arms of 1929"
+      },
+      "coords": [
+        37.3771957,
+        -5.986893
+      ],
+      "walk": 17,
+      "script": {
+        "en": "It looks ancient, but this square is younger than the cinema. The architect Aníbal González designed it for the great exhibition of nineteen twenty-nine.\n\nThe half circle is often explained as an embrace: Spain opening its arms towards America. Along the wall there are forty-eight tiled alcoves, each one for a Spanish province. If you are travelling with children, make it a game: who can find theirs, or their favourite, first?\n\nThere is no shade in the middle, so on a hot day, walk around it under the arches.",
+        "es": "Parece antigua, pero esta plaza es más joven que el cine. El arquitecto Aníbal González la diseñó para la gran exposición de mil novecientos veintinueve.\n\nEl semicírculo suele explicarse como un abrazo: España abriendo los brazos hacia América. A lo largo del muro hay cuarenta y ocho bancos de azulejos, uno por provincia. Si viajas con niños, conviértelo en un juego: ¿quién encuentra antes la suya?\n\nEn el centro no hay sombra, así que, si hace calor, recórrela por debajo de los arcos."
+      },
+      "audio": {
+        "es": {
+          "file": "es/plaza-espana.mp3",
+          "seconds": 38,
+          "bytes": 230781,
+          "v": "80ea99f3"
+        },
+        "en": {
+          "file": "en/plaza-espana.mp3",
+          "seconds": 35,
+          "bytes": 208461,
+          "v": "cb833d4b"
+        }
+      }
+    }
+  ]
+}

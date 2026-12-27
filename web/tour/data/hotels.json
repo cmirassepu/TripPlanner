@@ -3,12 +3,14 @@
     "name": "Hotel Demo",
     "color": "#1F5F8B",
     "tour": "seville-demo",
-    "active": true
+    "active": true,
+    "walkToFirst": 5
   },
   "hotel-demo-ended": {
     "name": "Hotel Demo (ended)",
     "color": "#1F5F8B",
     "tour": "seville-demo",
-    "active": false
+    "active": false,
+    "walkToFirst": 5
   }
 }

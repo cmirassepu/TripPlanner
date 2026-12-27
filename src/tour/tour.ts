@@ -1,33 +1,52 @@
 /**
  * El recorrido de un hotel — lo que abre el QR (`tour/?h=<hotel>`).
  *
- * Tres pantallas (bienvenida, paradas, parada) y un reproductor al pie que
- * vive fuera de `#app`, para que cambiar de pantalla no corte el sonido.
+ * Tres pantallas (bienvenida, plan, parada) y un reproductor al pie que vive
+ * fuera de `#app`, para que cambiar de pantalla no corte el sonido. El plan es
+ * una línea de tiempo que empieza al pulsar «Start» (ver `run.ts`).
  */
 import {
   audiosOf, audioUrl, clock, esc, findHotel, mapsUrl, megabytes, parseRoute, pickLang,
-  type Hotel, type Lang, type Tour, type TourAudio,
+  type Hotel, type Lang, type Tour, type TourAudio, type TourStop,
 } from './model.ts';
+import {
+  arrive, canRestore, leave, loadRun, newRun, optionOf, progress, restore, skip, suggestSkip, TOLERANCE, undo,
+  type Progress, type Row, type Run,
+} from './run.ts';
 
 const AUDIO_CACHE = 'tour-audio-v1';
 
 const UI = {
   en: {
+    howLong: 'How long do you have?', hours: 'hours', see: 'See the plan', resume: 'Continue your tour',
+    ifNow: 'If you start now', finishAt: 'you finish around', startNow: 'Start now', late: 'That is late for visits. A shorter tour may suit you better today.',
+    door: 'from the hotel', nearby: 'Close by', until: 'until', optional: 'optional', now: 'Now', plan: 'Plan',
+    onTime: 'On time', behind: 'behind', ahead: 'ahead', finish: 'Finish around', of: 'of',
+    walkingTo: 'Walking to', due: 'You should arrive at', arrived: 'I’ve arrived', youAre: 'You’re at', leaveBy: 'Leave by', toKeep: 'to stay on time', moveOn: 'Time to move on',
+    go: 'Go to', finishTour: 'Finish the tour', undo: 'Undo', skipOffer: 'To catch up you could skip', skip: 'Skip', saves: 'saves', skipped: 'Skipped', putBack: 'Put back',
+    hereNow: 'I’m here now', endTour: 'End this tour', endSure: 'End this tour and lose its times?', finished: 'Tour finished', took: 'It took you', again: 'Start another tour',
     invites: 'invites you to discover', stops: 'stops', walking: 'min walking', listening: 'min of audio',
-    start: 'Start the tour', download: 'Download for offline', downloading: 'Downloading…',
+    download: 'Download for offline', downloading: 'Downloading…',
     saved: 'Saved on this phone. It works without internet.', failed: 'The download stopped. Check your connection and try again.',
-    wifi: 'Best on the hotel Wi-Fi', all: 'All stops', stop: 'Stop', walk: 'min walk', directions: 'Directions in Google Maps',
-    next: 'Next stop', end: 'That was the last stop. Enjoy Seville!', listen: 'Listen', pause: 'Pause', read: 'Read along',
+    wifi: 'Best on the hotel Wi-Fi', walk: 'min walk', directions: 'Directions in Google Maps',
+    listen: 'Listen', pause: 'Pause', read: 'Read along',
     gone: 'This tour is no longer available', goneText: 'Please ask at your hotel reception.',
     offline: 'We could not load the tour', offlineText: 'Check your internet connection and try again.', retry: 'Try again',
     noAudio: 'This audio could not be loaded. Check your connection.', close: 'Close player', seek: 'Position', back: 'Back 15 seconds',
   },
   es: {
+    howLong: '¿Cuánto tiempo tienes?', hours: 'horas', see: 'Ver el plan', resume: 'Seguir con tu recorrido',
+    ifNow: 'Si empiezas ahora', finishAt: 'terminas hacia las', startNow: 'Empezar ahora', late: 'Es tarde para las visitas. Quizá hoy te venga mejor un recorrido más corto.',
+    door: 'desde el hotel', nearby: 'Muy cerca', until: 'hasta', optional: 'opcional', now: 'Ahora', plan: 'Plan',
+    onTime: 'A tu hora', behind: 'de retraso', ahead: 'de adelanto', finish: 'Terminas hacia las', of: 'de',
+    walkingTo: 'De camino a', due: 'Deberías llegar a las', arrived: 'Ya he llegado', youAre: 'Estás en', leaveBy: 'Sal antes de las', toKeep: 'para ir a tu hora', moveOn: 'Toca seguir',
+    go: 'Ir a', finishTour: 'Terminar el recorrido', undo: 'Deshacer', skipOffer: 'Para recuperar tiempo puedes saltarte', skip: 'Saltar', saves: 'ahorras', skipped: 'Saltada', putBack: 'Recuperar',
+    hereNow: 'Estoy aquí', endTour: 'Terminar este recorrido', endSure: '¿Terminar este recorrido y perder sus horas?', finished: 'Recorrido terminado', took: 'Has tardado', again: 'Empezar otro recorrido',
     invites: 'te invita a descubrir', stops: 'paradas', walking: 'min andando', listening: 'min de audio',
-    start: 'Empezar el recorrido', download: 'Descargar para usar sin internet', downloading: 'Descargando…',
+    download: 'Descargar para usar sin internet', downloading: 'Descargando…',
     saved: 'Guardado en este teléfono. Funciona sin internet.', failed: 'La descarga se ha parado. Revisa la conexión y vuelve a probar.',
-    wifi: 'Mejor con el wifi del hotel', all: 'Todas las paradas', stop: 'Parada', walk: 'min a pie', directions: 'Cómo llegar con Google Maps',
-    next: 'Siguiente parada', end: 'Era la última parada. ¡Disfruta de Sevilla!', listen: 'Escuchar', pause: 'Pausa', read: 'Leer el texto',
+    wifi: 'Mejor con el wifi del hotel', walk: 'min a pie', directions: 'Cómo llegar con Google Maps',
+    listen: 'Escuchar', pause: 'Pausa', read: 'Leer el texto',
     gone: 'Este recorrido ya no está disponible', goneText: 'Pregunta en la recepción de tu hotel.',
     offline: 'No hemos podido cargar el recorrido', offlineText: 'Revisa la conexión a internet y vuelve a probar.', retry: 'Volver a probar',
     noAudio: 'No se ha podido cargar este audio. Revisa la conexión.', close: 'Cerrar el reproductor', seek: 'Posición', back: 'Atrás 15 segundos',
@@ -37,6 +56,8 @@ const UI = {
 const ICON = {
   play: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6a.8.8 0 0 0 1.2.7l11-6.8a.8.8 0 0 0 0-1.4l-11-6.8A.8.8 0 0 0 8 5.2z" fill="currentColor"/></svg>',
   pause: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z" fill="currentColor"/></svg>',
+  check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  food: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3c-1.7 1.5-2.5 3.7-2.5 6.5 0 1.8.9 3 2.5 3V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
@@ -48,15 +69,20 @@ audio.preload = 'auto';
 let hotel: Hotel;
 let tour: Tour;
 let lang: Lang = pickLang(read('tour:lang'), navigator.languages);
-let playing: number | null = null;
+let run: Run | null = null;
+let hours = 0;
+let shown = '';
+let playing: string | null = null;
 let objectUrl: string | null = null;
 let audioFailed = false;
 let playToken = 0;
 let download: 'no' | 'busy' | 'done' | 'failed' = 'no';
-let progress = 0;
+let progressDone = 0;
 let worker: Promise<unknown> = Promise.resolve();
 
 const t = () => UI[lang];
+const stopOf = (id: string): TourStop => tour.stops.find((s) => s.id === id)!;
+const nameOf = (id: string): string => stopOf(id).name[lang];
 
 /* ---------- arranque ---------- */
 
@@ -89,8 +115,22 @@ async function start(): Promise<void> {
     return message(t().offline, t().offlineText, true);
   }
   document.documentElement.style.setProperty('--a', hotel.color);
+  run = loadRun(tour, read(runKey()), Date.now());
+  hours = run?.hours ?? tour.options[0].hours;
   await checkDownload();
   addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
+  render();
+  // La hora avanza sola; con la pantalla bloqueada no, así que también al volver.
+  setInterval(refresh, 15_000);
+  document.addEventListener('visibilitychange', refresh);
+}
+
+const runKey = (): string => `tour:run:${tour.id}`;
+
+function setRun(next: Run | null): void {
+  run = next;
+  if (run) write(runKey(), JSON.stringify(run));
+  else try { localStorage.removeItem(runKey()); } catch { /* navegación privada */ }
   render();
 }
 
@@ -102,10 +142,20 @@ function message(title: string, text: string, retry = false): void {
 /* ---------- pantallas ---------- */
 
 function render(): void {
-  const route = parseRoute(location.hash, tour.stops.length);
   document.title = `${tour.title[lang]} · ${hotel.name}`;
-  app.innerHTML = route.name === 'welcome' ? welcome() : route.name === 'list' ? list() : stop(route.index);
+  shown = screen();
+  app.innerHTML = shown;
   paint();
+}
+
+/** Repinta sólo si la hora ha cambiado algo de lo que se ve. */
+function refresh(): void {
+  if (!document.hidden && screen() !== shown) render();
+}
+
+function screen(): string {
+  const route = parseRoute(location.hash, tour.stops.map((s) => s.id));
+  return route.name === 'welcome' ? welcome() : route.name === 'plan' ? plan() : stop(route.id);
 }
 
 const langs = (): string => `<div class="langs" role="group" aria-label="Language">${(['es', 'en'] as const)
@@ -114,47 +164,138 @@ const langs = (): string => `<div class="langs" role="group" aria-label="Languag
 const top = (href: string, label: string): string =>
   `<header class="top"><a class="back" href="${href}">${ICON.back}<span>${esc(label)}</span></a>${langs()}</header>`;
 
+const at = (ms: number): string => {
+  const d = new Date(ms);
+  return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+};
+
+const span = (ms: number): string => {
+  const m = Math.max(0, Math.round(ms / 60_000));
+  return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
+};
+
+const now = (): Progress => progress(tour, run ?? newRun(hours, Date.now()), hotel.walkToFirst, Date.now());
+
 function welcome(): string {
-  const walk = tour.stops.reduce((n, s) => n + (s.walk ?? 0), 0);
-  const listen = Math.round(audiosOf(tour, lang).reduce((n, a) => n + a.seconds, 0) / 60);
+  const p = progress(tour, newRun(hours, Date.now()), hotel.walkToFirst, Date.now());
+  const walk = p.rows.reduce((n, r) => n + r.walk, 0);
+  const choose = `<h2 id="how">${t().howLong}</h2>
+    <div class="options" role="group" aria-labelledby="how">${tour.options.map((o) => `<button data-act="hours" data-h="${o.hours}" aria-pressed="${o.hours === hours}">
+      <strong>${o.hours}</strong> ${t().hours}<small>${o.steps.length} ${t().stops}</small></button>`).join('')}</div>
+    <p class="sum">${walk} ${t().walking} · ${t().ifNow}, ${t().finishAt} ${at(p.end)}</p>
+    <a class="btn" href="#/plan">${t().see}</a>`;
   return `<section class="cover">${langs()}
       <p class="hotel">${esc(hotel.name)}</p>
       <p class="invites">${t().invites}</p>
       <h1>${esc(tour.title[lang])}</h1></section>
-    <p class="sum">${tour.stops.length} ${t().stops} · ${walk} ${t().walking} · ${listen} ${t().listening}</p>
-    <a class="btn" href="#/stops">${t().start}</a>
+    ${run ? `<a class="btn resume" href="#/plan">${t().resume}</a>` : choose}
     <div id="download">${downloadBox()}</div>`;
 }
 
 function downloadBox(): string {
   if (download === 'done') return `<p class="ok" role="status">✓ ${t().saved}</p>`;
-  if (download === 'busy') return `<div role="status"><p class="hint">${t().downloading}</p><progress max="1" value="${progress}"></progress></div>`;
+  if (download === 'busy') return `<div role="status"><p class="hint">${t().downloading}</p><progress max="1" value="${progressDone}"></progress></div>`;
   const size = megabytes(audiosOf(tour, lang).reduce((n, a) => n + a.bytes, 0));
   return `<button class="btn ghost" data-act="download">${t().download} · ${size}</button>
     <p class="hint${download === 'failed' ? ' bad' : ''}" role="status">${download === 'failed' ? t().failed : t().wifi}</p>`;
 }
 
-function list(): string {
-  return `${top('#/', hotel.name)}<h1>${esc(tour.title[lang])}</h1><ol class="stops">${tour.stops
-    .map((s, i) => `<li>${s.walk === null ? '' : `<p class="walk">${s.walk} ${t().walk}</p>`}
-      <a href="#/stop/${i + 1}"><span class="n">${i + 1}</span><span class="txt"><strong>${esc(s.name[lang])}</strong>
-      <span>${esc(s.teaser[lang])}</span></span>${s.audio ? `<span class="len">${clock(s.audio[lang].seconds)}</span>` : ''}</a></li>`)
-    .join('')}</ol>`;
+/** La línea de tiempo: con horas de verdad si se ha empezado; si no, las de empezar ahora. */
+function plan(): string {
+  const p = now();
+  const title = `<h1>${esc(tour.title[lang])}</h1>`;
+  const head = !run
+    ? `${title}<p class="sum">${optionOf(tour, hours).hours} ${t().hours} · ${t().ifNow}, ${t().finishAt} ${at(p.end)}</p>
+       ${new Date(p.end).getHours() >= 21 || new Date(p.end).getHours() < 8 ? `<p class="offer">${t().late}</p>` : ''}
+       <button class="btn" data-act="start">${ICON.play}<span>${t().startNow}</span></button>`
+    : status(p);
+  const rows: string[] = [];
+  let line = !run || p.done;
+  for (const r of p.rows) {
+    if (!line && (r.state === 'next' || r.state === 'later')) {
+      rows.push(`<li class="nowline">${t().now} · ${at(Date.now())}</li>`);
+      line = true;
+    }
+    rows.push(row(r));
+  }
+  if (!line) rows.push(`<li class="nowline">${t().now} · ${at(Date.now())}</li>`);
+  return `${top('#/', hotel.name)}${head}<ol class="tl">${rows.join('')}</ol>
+    ${run && !p.done ? `<button class="link" data-act="end">${t().endTour}</button>` : ''}`;
 }
 
-function stop(i: number): string {
-  const s = tour.stops[i];
-  const next = tour.stops[i + 1];
-  return `${top('#/stops', t().all)}
-    <p class="eyebrow">${t().stop} ${i + 1} / ${tour.stops.length}</p>
+const walkText = (r: Row): string => {
+  const first = optionOf(tour, run?.hours ?? hours).steps[0].stop === r.step.stop;
+  return r.walk === 0 ? t().nearby : `${r.walk} ${t().walk}${first ? ` ${t().door}` : ''}`;
+};
+
+function row(r: Row): string {
+  const s = stopOf(r.step.stop);
+  const n = optionOf(tour, run?.hours ?? hours).steps.indexOf(r.step) + 1;
+  const icon = r.state === 'past' ? ICON.check : s.kind === 'break' ? ICON.food : String(n);
+  const off = r.state === 'skipped';
+  return `<li class="${r.state}${s.kind ? ' break' : ''}"${r.state === 'here' ? ' aria-current="step"' : ''}>
+    <div class="t">${off ? '' : `${at(r.arrive)}<small>${t().until} ${at(r.leave)}</small>`}</div>
+    <div class="ic">${icon}</div>
+    <div class="body"><a class="name" href="#/stop/${s.id}">${esc(s.name[lang])}</a>
+      <p class="how">${off ? t().skipped : walkText(r)}${!off && r.step.optional && r.state !== 'past' ? ` · ${t().optional}` : ''}</p>
+      ${off && run && canRestore(tour, run, s.id) ? `<button class="mini" data-act="restore" data-id="${s.id}">${t().putBack}</button>` : ''}
+    </div></li>`;
+}
+
+function pace(p: Progress): string {
+  const late = p.delay > TOLERANCE;
+  const early = p.delay < -TOLERANCE;
+  const text = late ? `${span(p.delay)} ${t().behind}` : early ? `${span(-p.delay)} ${t().ahead}` : t().onTime;
+  return `<span class="pace${late ? ' late' : ''}">${text}</span>`;
+}
+
+/** Cómo se va y qué toca hacer: arriba del plan y en la página de la parada. */
+function status(p: Progress): string {
+  if (!run) return '';
+  const past = p.rows.filter((r) => r.state === 'past');
+  if (p.done) {
+    const end = Math.max(run.startedAt, ...past.map((r) => r.leave));
+    return `<section class="status"><h1>${t().finished}</h1><p>${t().took} ${span(end - run.startedAt)} · ${past.length} ${t().stops}</p>
+      <button class="btn" data-act="new">${t().again}</button>${undoButton()}</section>`;
+  }
+  let what: string;
+  let act: string;
+  if (p.current) {
+    // Salir justo a esta hora deja el final en la hora prometida.
+    const by = p.current.leave - p.delay;
+    what = `<h2>${t().youAre} ${esc(nameOf(p.current.step.stop))}</h2>
+      <p>${by > Date.now() ? `${t().leaveBy} <strong>${at(by)}</strong> ${t().toKeep}` : t().moveOn}</p>`;
+    act = `<button class="btn" data-act="leave">${p.next ? `${t().go} ${esc(nameOf(p.next.step.stop))} · ${walkText(p.next)}` : t().finishTour}</button>`;
+  } else {
+    what = `<h2>${t().walkingTo} ${esc(nameOf(p.next!.step.stop))}</h2><p>${t().due} <strong>${at(p.next!.arrive)}</strong></p>`;
+    act = `<button class="btn" data-act="arrive" data-id="${p.next!.step.stop}">${t().arrived}</button>
+      <a class="btn ghost" href="${mapsUrl(stopOf(p.next!.step.stop).coords)}" target="_blank" rel="noopener">${t().directions}</a>`;
+  }
+  const offer = suggestSkip(tour, run, hotel.walkToFirst, Date.now());
+  return `<section class="status"><div class="line">${pace(p)}<span>${t().finish} ${at(p.end)}</span></div>
+    ${what}${act}
+    ${offer ? `<div class="offer"><p>${t().skipOffer} ${esc(nameOf(offer.stop))} · ${t().saves} ${span(offer.saves)}</p>
+      <button class="mini" data-act="skip" data-id="${offer.stop}">${t().skip}</button></div>` : ''}
+    ${undoButton()}</section>`;
+}
+
+const undoButton = (): string => (run?.undo ? `<button class="link" data-act="undo">${t().undo}</button>` : '');
+
+function stop(id: string): string {
+  const s = stopOf(id);
+  const p = now();
+  const r = p.rows.find((x) => x.step.stop === id);
+  // La acción que toca sólo sale en su parada; en las demás, «estoy aquí».
+  const mine = run && r && (r.state === 'here' || (r.state === 'next' && !p.current));
+  const jump = run && r && !mine && (r.state === 'next' || r.state === 'later');
+  return `${top('#/plan', t().plan)}
+    ${r && r.state !== 'skipped' ? `<p class="eyebrow">${at(r.arrive)} – ${at(r.leave)}</p>` : ''}
     <h1>${esc(s.name[lang])}</h1><p class="teaser">${esc(s.teaser[lang])}</p>
-    ${s.audio ? `<button class="btn play" data-act="play" data-i="${i}"></button>` : ''}
+    ${s.audio ? `<button class="btn play${mine ? ' ghost' : ''}" data-act="play" data-id="${id}"></button>` : ''}
     <p class="hint bad" id="audio-error" role="status"></p>
-    <a class="btn ghost" href="${mapsUrl(s.coords)}" target="_blank" rel="noopener">${t().directions}</a>
-    <h2>${t().read}</h2><div class="script">${s.script[lang].split('\n\n').map((p) => `<p>${esc(p)}</p>`).join('')}</div>
-    ${next
-      ? `<a class="next" href="#/stop/${i + 2}"><span class="eyebrow">${t().next} · ${next.walk} ${t().walk}</span><strong>${esc(next.name[lang])}</strong></a>`
-      : `<p class="end">${t().end}</p>`}`;
+    ${mine ? status(p) : `<a class="btn ghost" href="${mapsUrl(s.coords)}" target="_blank" rel="noopener">${t().directions}</a>`}
+    ${jump ? `<button class="link" data-act="arrive" data-id="${id}">${t().hereNow}</button>` : ''}
+    ${s.audio ? `<h2>${t().read}</h2>` : ''}<div class="script">${s.script[lang].split('\n\n').map((x) => `<p>${esc(x)}</p>`).join('')}</div>`;
 }
 
 /* ---------- audio ---------- */
@@ -173,18 +314,18 @@ function release(): void {
   objectUrl = null;
 }
 
-async function play(i: number): Promise<void> {
-  if (playing === i && !audioFailed) {
+async function play(id: string): Promise<void> {
+  if (playing === id && !audioFailed) {
     if (audio.paused) await audio.play().catch(() => {});
     else audio.pause();
     return;
   }
-  const s = tour.stops[i];
+  const s = stopOf(id);
   if (!s.audio) return;
   const token = ++playToken;
   audio.pause();
   release();
-  playing = i;
+  playing = id;
   audioFailed = false;
   const src = await source(s.audio[lang]);
   if (token !== playToken) return;
@@ -212,10 +353,10 @@ function paint(): void {
   const running = playing !== null && !audioFailed && !audio.paused;
   const button = app.querySelector<HTMLButtonElement>('.play');
   if (button) {
-    const i = Number(button.dataset.i);
-    const mine = running && playing === i;
-    button.innerHTML = `${mine ? ICON.pause : ICON.play}<span>${mine ? t().pause : t().listen} · ${clock(tour.stops[i].audio![lang].seconds)}</span>`;
-    document.getElementById('audio-error')!.textContent = audioFailed && playing === i ? t().noAudio : '';
+    const id = button.dataset.id!;
+    const mine = running && playing === id;
+    button.innerHTML = `${mine ? ICON.pause : ICON.play}<span>${mine ? t().pause : t().listen} · ${clock(stopOf(id).audio![lang].seconds)}</span>`;
+    document.getElementById('audio-error')!.textContent = audioFailed && playing === id ? t().noAudio : '';
   }
   bar.hidden = playing === null || audioFailed;
   document.body.classList.toggle('with-player', !bar.hidden);
@@ -223,7 +364,7 @@ function paint(): void {
   if (bar.dataset.for !== `${playing}${lang}`) {
     bar.dataset.for = `${playing}${lang}`;
     bar.innerHTML = `<button class="toggle" data-act="toggle"></button>
-      <div class="mid"><a href="#/stop/${playing + 1}">${esc(tour.stops[playing].name[lang])}</a>
+      <div class="mid"><a href="#/stop/${playing}">${esc(nameOf(playing))}</a>
       <input type="range" min="0" max="1000" value="0" aria-label="${t().seek}"></div>
       <span class="time"></span><button data-act="rewind" aria-label="${t().back}">−15</button>
       <button data-act="close" aria-label="${t().close}">✕</button>`;
@@ -242,7 +383,7 @@ function tick(): void {
 }
 
 const length = (): number =>
-  Number.isFinite(audio.duration) ? audio.duration : playing === null ? 0 : tour.stops[playing].audio![lang].seconds;
+  Number.isFinite(audio.duration) ? audio.duration : playing === null ? 0 : stopOf(playing).audio![lang].seconds;
 
 for (const e of ['play', 'pause', 'ended']) audio.addEventListener(e, paint);
 audio.addEventListener('timeupdate', tick);
@@ -280,7 +421,7 @@ async function downloadAll(): Promise<void> {
   let done = 0;
   let result: typeof download = 'done';
   download = 'busy';
-  progress = 0;
+  progressDone = 0;
   paintDownload();
   try {
     // Sin el service worker la página no se abriría sin red: se espera a que esté.
@@ -294,7 +435,7 @@ async function downloadAll(): Promise<void> {
         await cache.put(audioUrl(a), r);
       }
       done += a.bytes;
-      progress = done / total;
+      progressDone = done / total;
       if (wanted === lang) paintDownload();
     }
   } catch {
@@ -312,7 +453,20 @@ document.addEventListener('click', (e) => {
   if (!el) return;
   switch (el.dataset.act) {
     case 'reload': return location.reload();
-    case 'play': return void play(Number(el.dataset.i));
+    case 'play': return void play(el.dataset.id!);
+    case 'hours': hours = Number(el.dataset.h); return render();
+    case 'start': setRun(newRun(hours, Date.now())); return scrollTo(0, 0);
+    case 'arrive': setRun(arrive(tour, run!, el.dataset.id!, Date.now())); return goTo(`#/stop/${el.dataset.id}`);
+    case 'leave': {
+      setRun(leave(run!, Date.now()));
+      const next = now().next;
+      return goTo(next ? `#/stop/${next.step.stop}` : '#/plan');
+    }
+    case 'skip': return setRun(skip(run!, el.dataset.id!));
+    case 'restore': return setRun(restore(run!, el.dataset.id!));
+    case 'undo': setRun(undo(run!)); return goTo('#/plan');
+    case 'end': if (confirm(t().endSure)) { setRun(null); goTo('#/'); } return;
+    case 'new': setRun(null); return goTo('#/');
     case 'toggle': return void (playing !== null && play(playing));
     case 'rewind': audio.currentTime = Math.max(0, audio.currentTime - 15); return;
     case 'close': return stopAudio();
@@ -320,6 +474,11 @@ document.addEventListener('click', (e) => {
     case 'lang': return void setLang(el.dataset.lang as Lang);
   }
 });
+
+function goTo(hash: string): void {
+  if (location.hash === hash) scrollTo(0, 0);
+  else location.hash = hash;
+}
 
 async function setLang(next: Lang): Promise<void> {
   if (next === lang) return;

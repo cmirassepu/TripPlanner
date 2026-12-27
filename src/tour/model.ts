@@ -13,6 +13,8 @@ export interface Hotel {
   name: string;
   color: string;
   tour: string;
+  /** Minutos a pie desde la puerta del hotel hasta la primera parada. */
+  walkToFirst: number;
   active: boolean;
 }
 
@@ -30,27 +32,40 @@ export interface TourStop {
   teaser: Text;
   script: Text;
   coords: [number, number];
-  /** Minutos a pie desde la parada anterior; `null` en la primera. */
-  walk: number | null;
+  /** Una pausa para comer: no tiene audio. */
+  kind?: 'break';
   audio?: Record<Lang, TourAudio>;
+}
+
+export interface Step {
+  stop: string;
+  /** Minutos previstos en la parada. */
+  stay: number;
+  /** Se puede proponer saltarla si se va con retraso. */
+  optional?: boolean;
+}
+
+export interface Option {
+  hours: number;
+  steps: Step[];
 }
 
 export interface Tour {
   id: string;
   title: Text;
+  /** El mismo recorrido en 4, 6 u 8 horas. */
+  options: Option[];
+  /** Minutos a pie entre cada par de paradas: hacen falta todos para poder saltarse una. */
+  walks: Record<string, Record<string, number>>;
   stops: TourStop[];
 }
 
-export type Route = { name: 'welcome' } | { name: 'list' } | { name: 'stop'; index: number };
+export type Route = { name: 'welcome' } | { name: 'plan' } | { name: 'stop'; id: string };
 
-export function parseRoute(hash: string, stops: number): Route {
-  const [name, n] = hash.replace(/^#\/?/, '').split('/');
-  if (name === 'stops') return { name: 'list' };
-  if (name === 'stop') {
-    const index = Number(n) - 1;
-    return Number.isInteger(index) && index >= 0 && index < stops ? { name: 'stop', index } : { name: 'list' };
-  }
-  return { name: 'welcome' };
+export function parseRoute(hash: string, ids: readonly string[]): Route {
+  const [name, id] = hash.replace(/^#\/?/, '').split('/');
+  if (name === 'stop') return ids.includes(id) ? { name: 'stop', id } : { name: 'plan' };
+  return { name: name === 'plan' ? 'plan' : 'welcome' };
 }
 
 /** Español si es la primera lengua conocida del teléfono; si no, inglés. */

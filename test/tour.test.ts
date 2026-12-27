@@ -3,6 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
+import { arrive, canRestore, leave, loadRun, newRun, progress, restore, skip, suggestSkip, undo } from '../src/tour/run.ts';
 import { audiosOf, clock, findHotel, parseRoute, pickLang, type Hotel, type Tour } from '../src/tour/model.ts';
 
 const web = new URL('../web/tour/', import.meta.url);
@@ -14,10 +15,10 @@ test('el QR sólo abre hoteles que existen y siguen activos', () => {
   for (const code of ['hotel-demo-ended', 'otro', 'constructor', '', null]) assert.equal(findHotel(hotels, code), null);
 });
 
-test('una parada que no existe lleva a la lista', () => {
-  assert.deepEqual(parseRoute('#/stop/2', 4), { name: 'stop', index: 1 });
-  for (const h of ['#/stop/0', '#/stop/5', '#/stop/x']) assert.deepEqual(parseRoute(h, 4), { name: 'list' });
-  assert.deepEqual(parseRoute('', 4), { name: 'welcome' });
+test('una parada que no existe lleva al plan', () => {
+  assert.deepEqual(parseRoute('#/stop/setas', ['setas']), { name: 'stop', id: 'setas' });
+  assert.deepEqual(parseRoute('#/stop/otra', ['setas']), { name: 'plan' });
+  assert.deepEqual(parseRoute('', ['setas']), { name: 'welcome' });
 });
 
 test('el idioma sale del teléfono, y si no lo hay, inglés', () => {
@@ -31,7 +32,7 @@ test('cada recorrido tiene todos sus audios, tal como los anuncia', () => {
   for (const h of Object.values(hotels)) {
     const tour = load<Tour>(`data/${h.tour}.json`);
     for (const lang of ['es', 'en'] as const) {
-      assert.equal(audiosOf(tour, lang).length, tour.stops.length);
+      assert.equal(audiosOf(tour, lang).length, tour.stops.filter((x) => x.kind !== 'break').length);
       for (const a of audiosOf(tour, lang)) {
         const data = readFileSync(new URL(`audio/${a.file}`, web));
         assert.equal(data.length, a.bytes);
@@ -39,4 +40,59 @@ test('cada recorrido tiene todos sus audios, tal como los anuncia', () => {
       }
     }
   }
+});
+
+/* ---------- el reloj ---------- */
+
+const demo = load<Tour>('data/seville-demo.json');
+const T0 = new Date(2030, 0, 1, 10, 0).getTime();
+const min = (n: number): number => T0 + n * 60_000;
+const at = (run: Parameters<typeof progress>[1], m: number) => progress(demo, run, 5, min(m));
+const delay = (run: Parameters<typeof progress>[1], m: number): number => at(run, m).delay / 60_000;
+
+test('cada opción dura lo que dice, y todos los paseos están medidos', () => {
+  for (const o of demo.options) {
+    const p = at(newRun(o.hours, T0), 0);
+    assert.ok(Math.abs((p.end - T0) / 60_000 - o.hours * 60) <= 10, `${o.hours} h`);
+    for (const a of o.steps) for (const b of o.steps) if (a !== b) assert.equal(typeof demo.walks[a.stop][b.stop], 'number');
+  }
+});
+
+test('a la hora mientras se cumple el plan; el retraso crece al pasarse', () => {
+  let r = newRun(4, T0);
+  assert.equal(delay(r, 3), 0);
+  assert.equal(delay(r, 15), 10); // debía llegar en el minuto 5
+  r = arrive(demo, r, 'giralda', min(5));
+  assert.equal(delay(r, 60), 0);
+  assert.equal(delay(r, 85), 20); // debía salir en el 65
+  assert.equal(delay(leave(r, min(45)), 45), -20);
+});
+
+test('con retraso propone saltarse algo, y saltárselo lo recupera', () => {
+  const r = arrive(demo, newRun(8, T0), 'giralda', min(5));
+  assert.equal(suggestSkip(demo, r, 5, min(65)), null);
+  const offer = suggestSkip(demo, r, 5, min(105))!;
+  const after = skip(r, offer.stop);
+  assert.ok(Math.abs(delay(after, 105)) < 40);
+  assert.equal(delay(r, 105) - delay(after, 105), offer.saves / 60_000);
+  assert.ok(canRestore(demo, after, offer.stop));
+  assert.equal(delay(restore(after, offer.stop), 105), 40);
+});
+
+test('llegar a una parada más adelante salta las de en medio y cierra la actual', () => {
+  let r = arrive(demo, newRun(4, T0), 'giralda', min(5));
+  r = arrive(demo, r, 'santa-cruz', min(40));
+  assert.deepEqual(r.skipped, ['alcazar']);
+  assert.equal(r.log.giralda.leave, min(40));
+  assert.equal(canRestore(demo, r, 'alcazar'), false);
+  assert.equal(undo(r).log['santa-cruz'], undefined);
+});
+
+test('acaba al salir de la última, y lo guardado caduca', () => {
+  let r = newRun(4, T0);
+  for (const s of demo.options[0].steps) r = leave(arrive(demo, r, s.stop, min(10)), min(20));
+  assert.equal(at(r, 500).done, true);
+  assert.deepEqual(loadRun(demo, JSON.stringify(r), min(60)), JSON.parse(JSON.stringify(r)));
+  assert.equal(loadRun(demo, JSON.stringify(r), min(19 * 60)), null);
+  assert.equal(loadRun(demo, '{mal', min(1)), null);
 });

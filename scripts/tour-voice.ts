@@ -20,6 +20,7 @@ const tour = JSON.parse(readFileSync(path, 'utf8')) as Tour;
 const tmp = mkdtempSync(join(tmpdir(), 'tour-'));
 
 for (const stop of tour.stops) {
+  if (stop.kind === 'break') continue;
   const make = (lang: Lang): TourAudio => {
     const wav = join(tmp, `${lang}.wav`);
     const file = `${lang}/${stop.id}.mp3`;

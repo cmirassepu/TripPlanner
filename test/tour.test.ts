@@ -5,7 +5,8 @@ import { test } from 'node:test';
 
 import { arrive, leave, loadRun, newRun, progress, question, restore, skip, suggestSkip, undo } from '../src/tour/run.ts';
 import { ART } from '../src/tour/art.ts';
-import { nearest, toMap, whereInTour } from '../src/tour/place.ts';
+import { nearest, standingAt, toMap, whereInTour } from '../src/tour/place.ts';
+import { diaryText } from '../src/tour/report.ts';
 import { audiosOf, clock, findHotel, parseRoute, pickLang, type Hotel, type Tour } from '../src/tour/model.ts';
 
 const web = new URL('../web/tour/', import.meta.url);
@@ -133,4 +134,40 @@ test('la ubicación se sitúa en su tramo del plan', () => {
   assert.equal(whereInTour(demo, ids, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])!.before, 'plaza-espana');
   assert.equal(whereInTour(demo, ids, [40.4168, -3.7038])!.far, true);
   assert.equal(nearest(demo, ids, stop('giralda')).metres, 0);
+});
+
+/* ---------- Triana en 30 minutos ---------- */
+
+const triana = load<Tour>('data/triana-express.json');
+
+test('el paseo de Triana dura media hora y tiene dibujos y paseos para todo', () => {
+  const p = progress(triana, newRun(0.5, T0), 0, T0);
+  assert.equal((p.end - T0) / 60_000, 30);
+  for (const s of triana.stops) {
+    assert.ok(ART[s.id], s.id);
+    const [x, y] = toMap(triana, s.coords);
+    assert.ok(Math.hypot(x - s.map[0], y - s.map[1]) <= 2, s.id);
+    for (const o of triana.stops) if (o !== s) assert.equal(typeof triana.walks[s.id][o.id], 'number');
+    // Queda tiempo para mirar: el audio no llena la parada entera más que en la salida.
+    if (s.id !== 'plaza-cuba') for (const l of ['es', 'en'] as const) {
+      assert.ok(s.audio![l].seconds < triana.options[0].steps.find((x) => x.stop === s.id)!.stay * 60, `${s.id} ${l}`);
+    }
+  }
+});
+
+test('entre dos paradas cercanas no se da por hecho que está en una', () => {
+  const ids = triana.stops.map((s) => s.id);
+  const c = (id: string) => triana.stops.find((s) => s.id === id)!.coords;
+  for (const id of ids) assert.equal(standingAt(triana, ids, c(id), 20), id);
+  const [a, b] = [c('santa-ana'), c('marineros')];
+  const between = (k: number): [number, number] => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k];
+  assert.equal(standingAt(triana, ids, between(0.2), 40), 'santa-ana');
+  assert.equal(standingAt(triana, ids, between(0.85), 40), 'marineros');
+  // A 60 m de una, a 100 m se diría que está en las dos.
+  assert.equal(standingAt(triana, ids, [a[0] - 0.0009, a[1] - 0.0009], 60), null);
+});
+
+test('las notas de la prueba salen primero, con su hora', () => {
+  const text = diaryText([{ t: T0, kind: 'AT', text: 'x' }, { t: T0, kind: 'NOTE', text: 'no me ha preguntado' }], 'triana');
+  assert.match(text, /^triana\n\nNOTES \(1\)\n01-01 10:00:00  NOTE: no me ha preguntado\n\nLOG/);
 });

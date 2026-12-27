@@ -4,7 +4,7 @@
  * Se amplía cambiando el `viewBox`, no con una transformación de CSS: así el
  * dibujo sale nítido a cualquier tamaño.
  */
-import { ART, SCENERY } from './art.ts';
+import { ART, SCENES } from './art.ts';
 import { esc, type Lang, type Tour } from './model.ts';
 import type { Point } from './place.ts';
 import type { Progress } from './run.ts';
@@ -57,7 +57,7 @@ export function mapHtml(tour: Tour, p: Progress, lang: Lang, started: boolean): 
       <rect x="-100" y="-150" width="200" height="215" fill="transparent"/><g transform="translate(0 -26)">${ART[s.id] ?? ''}</g>${mark}</a>`;
   });
 
-  return `<svg class="map" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(tour.title[lang])}">${SCENERY}${legs.join('')}${stops.join('')}<g class="names" aria-hidden="true">${labels.join('')}</g>
+  return `<svg class="map" viewBox="0 0 ${W} ${H}" role="group" aria-label="${esc(tour.title[lang])}">${SCENES[tour.scene ?? 'seville']}${legs.join('')}${stops.join('')}<g class="names" aria-hidden="true">${labels.join('')}</g>
     <g id="me" hidden><circle class="halo-me" r="46"/><circle class="dot" r="19"/></g></svg>`;
 }
 

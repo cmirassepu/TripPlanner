@@ -75,3 +75,19 @@ export function whereInTour(tour: Tour, ids: readonly string[], at: Point): Wher
   }
   return { near: n.id, metres: n.metres, far: n.metres > FAR, before };
 }
+
+/**
+ * La parada en la que parece estar, o `null`.
+ *
+ * El radio se estrecha donde las paradas están juntas: a mitad de camino entre
+ * dos iglesias no se puede decir que se está en una. Una pausa no cuenta,
+ * porque está donde otra parada.
+ */
+export function standingAt(tour: Tour, ids: readonly string[], at: Point, accuracy: number): string | null {
+  const places = ids.filter((id) => stopOf(tour, id).kind !== 'break');
+  if (!places.length) return null;
+  const n = nearest(tour, places, at);
+  const others = places.filter((id) => id !== n.id);
+  const gap = others.length ? nearest(tour, others, stopOf(tour, n.id).coords).metres : Infinity;
+  return n.metres <= Math.max(35, Math.min(80 + Math.min(accuracy, 60), gap / 2)) ? n.id : null;
+}

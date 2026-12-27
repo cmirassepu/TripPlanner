@@ -10,7 +10,9 @@ import {
   type Hotel, type Lang, type Tour, type TourAudio, type TourStop,
 } from './model.ts';
 import { mapHtml, MapView } from './map.ts';
-import { FAR, nearest, toMap, whereInTour, type Point } from './place.ts';
+import { FAR, nearest, standingAt, toMap, whereInTour, type Point } from './place.ts';
+import { haversine } from '../core/geo.ts';
+import { addEntry, clearDiary, diaryText, readDiary } from './report.ts';
 import {
   arrive, leave, loadRun, newRun, optionOf, progress, question, restore, skip, suggestSkip, TOLERANCE, undo,
   type Progress, type Row, type Run,
@@ -20,6 +22,10 @@ const AUDIO_CACHE = 'tour-audio-v1';
 
 const UI = {
   en: {
+    minutes: 'minutes', yourWalk: 'Your walk', starts: 'Starts at', beginsHere: 'The walk starts here', clockWaits: 'Your time starts when you get there', imAt: 'I’m at',
+    note: 'Note', noteTitle: 'Something wrong here?', noteHint: 'Say what you expected and what happened. The time and place are added for you.', save: 'Save note', cancel: 'Close',
+    copyAll: 'Copy all my notes', copied: 'Copied. Now paste it in a message.', copyFail: 'It could not be copied.', wipe: 'Delete my notes', wipeSure: 'Delete all your notes from this phone?', savedNotes: 'notes saved',
+    noteWarn: 'It includes your notes and where you walked. It only leaves your phone if you send it.',
     map: 'Map', now2: 'Now', whereAmI: 'Where am I?', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
     here: 'You are here', from: 'from', far: 'You are far from the tour', finding: 'Finding your location…', away: 'away',
     denied: 'Location is blocked for this page. You can allow it in your phone’s settings.', noFix: 'Your location can’t be found right now.',
@@ -42,6 +48,10 @@ const UI = {
     noAudio: 'This audio could not be loaded. Check your connection.', close: 'Close player', seek: 'Position', back: 'Back 15 seconds',
   },
   es: {
+    minutes: 'minutos', yourWalk: 'Tu paseo', starts: 'Empieza en', beginsHere: 'El paseo empieza aquí', clockWaits: 'Tu tiempo empieza a contar cuando llegues', imAt: 'Ya estoy en',
+    note: 'Nota', noteTitle: '¿Algo va mal aquí?', noteHint: 'Cuenta qué esperabas y qué ha pasado. La hora y el sitio se apuntan solos.', save: 'Guardar la nota', cancel: 'Cerrar',
+    copyAll: 'Copiar todas mis notas', copied: 'Copiado. Ahora pégalo en un mensaje.', copyFail: 'No se ha podido copiar.', wipe: 'Borrar mis notas', wipeSure: '¿Borrar todas tus notas de este teléfono?', savedNotes: 'notas guardadas',
+    noteWarn: 'Incluye tus notas y por dónde has andado. Sólo sale de tu teléfono si tú lo envías.',
     map: 'Mapa', now2: 'Ahora', whereAmI: '¿Dónde estoy?', zoomIn: 'Acercar', zoomOut: 'Alejar',
     here: 'Estás aquí', from: 'de', far: 'Estás lejos del recorrido', finding: 'Buscando tu ubicación…', away: 'de distancia',
     denied: 'La ubicación está bloqueada para esta página. Puedes activarla en los ajustes del teléfono.', noFix: 'Ahora mismo no se encuentra tu ubicación.',
@@ -73,6 +83,7 @@ const ICON = {
   map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.500v13.500L9 17.500l6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   food: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3c-1.7 1.5-2.5 3.7-2.5 6.5 0 1.8.9 3 2.5 3V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  pencil: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l1-4L16 5l3 3L8 19zM14 7l3 3" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
@@ -101,6 +112,10 @@ let seeking = false;
 let heard: string | null = null;
 /** Paradas por las que ha dicho «todavía no», y hasta cuándo no se le insiste. */
 const snoozed = new Map<string, number>();
+const noteBox = document.getElementById('note') as HTMLDialogElement;
+/** Lo último apuntado en el cuaderno, para no repetir. */
+let traced: { at: Point; t: number } | null = null;
+let asked = '';
 let changedAt = 0;
 const view = new MapView();
 let playing: string | null = null;
@@ -170,6 +185,7 @@ async function start(): Promise<void> {
     // Con la pantalla apagada el GPS sólo gasta batería.
     if (document.hidden) stopWatch();
     else if (gps === 'ok' || gps === 'finding' || gps === 'failed') startWatch();
+    log('SCREEN', document.hidden ? 'locked or left' : 'back');
     refresh();
   });
 }
@@ -230,14 +246,22 @@ const span = (ms: number): string => {
   return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ` ${m % 60} min` : ''}`;
 };
 
-const now = (): Progress => progress(tour, run ?? newRun(hours, Date.now()), hotel.walkToFirst, Date.now());
+/** Empezado, pero de camino a la primera parada de un recorrido que empieza en ella. */
+const waiting = (): boolean => !!run && hotel.walkToFirst === 0 && !Object.keys(run.log).length;
+
+function now(): Progress {
+  const t0 = Date.now();
+  return progress(tour, !run ? newRun(hours, t0) : waiting() ? { ...run, startedAt: t0 } : run, hotel.walkToFirst, t0);
+}
+
+const lasts = (h: number): string => (h < 1 ? `${h * 60} ${t().minutes}` : `${h} ${t().hours}`);
 
 function welcome(): string {
-  const choose = `<h2 id="how">${t().howLong}</h2>
+  const choose = `<h2 id="how">${tour.options.length > 1 ? t().howLong : t().yourWalk}</h2>
     <div class="options" role="group" aria-labelledby="how">${tour.options.map((o) => {
       const end = progress(tour, newRun(o.hours, Date.now()), hotel.walkToFirst, Date.now()).end;
-      return `<button data-act="hours" data-h="${o.hours}"><strong>${o.hours}</strong><span><b>${t().hours}</b>
-        <small>${o.steps.length} ${t().stops} · ${t().stopsBack} ${at(end)}</small></span>${ICON.next}</button>`;
+      return `<button data-act="hours" data-h="${o.hours}"><strong>${o.hours < 1 ? o.hours * 60 : o.hours}</strong><span><b>${o.hours < 1 ? t().minutes : t().hours}</b>
+        <small>${o.steps.length} ${t().stops} · ${hotel.walkToFirst ? `${t().stopsBack} ${at(end)}` : `${t().starts} ${esc(nameOf(o.steps[0].stop))}`}</small></span>${ICON.next}</button>`;
     }).join('')}</div>`;
   return `<section class="cover">${langs()}
       <p class="hotel">${esc(hotel.name)}</p>
@@ -260,7 +284,7 @@ function plan(): string {
   const p = now();
   const title = `<h1>${esc(tour.title[lang])}</h1>`;
   const head = !run
-    ? `${title}<p class="sum">${optionOf(tour, hours).hours} ${t().hours} · ${t().ifNow}, ${t().finishAt} ${at(p.end)}</p>
+    ? `${title}<p class="sum">${lasts(optionOf(tour, hours).hours)} · ${t().ifNow}, ${t().finishAt} ${at(p.end)}</p>
        ${new Date(p.end).getHours() >= 21 || new Date(p.end).getHours() < 8 ? `<p class="offer">${t().late}</p>` : ''}
        <button class="btn" data-act="start">${ICON.play}<span>${t().startNow}</span></button>`
     : status(p);
@@ -302,7 +326,7 @@ function map(): string {
 
 const walkText = (r: Row): string => {
   const first = now().rows[0].step.stop === r.step.stop;
-  return r.walk === 0 ? t().nearby : `${r.walk} ${t().walk}${first ? ` ${t().door}` : ''}`;
+  return first && !r.walk ? t().beginsHere : r.walk === 0 ? t().nearby : `${r.walk} ${t().walk}${first ? ` ${t().door}` : ''}`;
 };
 
 function row(r: Row, i: number): string {
@@ -344,6 +368,11 @@ function status(p: Progress, listen = true): string {
     const s = stopOf(p.current.step.stop);
     act = `${listen && s.audio ? `<a class="btn" href="#/stop/${s.id}" data-act="play" data-id="${s.id}">${ICON.play}<span>${t().listen}</span></a>` : ''}
       <button class="btn${listen && s.audio ? ' ghost' : ''}" data-act="leave">${p.next ? `${t().go} ${esc(nameOf(p.next.step.stop))} · ${walkText(p.next)}` : t().finishTour}</button>`;
+  } else if (waiting()) {
+    const s = stopOf(p.next!.step.stop);
+    return `<section class="status"><h2>${t().starts} ${esc(s.name[lang])}</h2><p>${t().clockWaits}${closeness(s.id)}</p>
+      <button class="btn" data-act="arrive" data-id="${s.id}">${t().imAt} ${esc(s.name[lang])}</button>
+      <a class="btn ghost" href="${mapsUrl(s.coords)}" target="_blank" rel="noopener">${t().directions}</a>${undoButton()}</section>`;
   } else {
     what = `<h2>${t().walkingTo} ${esc(nameOf(p.next!.step.stop))}</h2><p>${t().due} <strong>${at(unsure(p) ? p.next!.due : p.next!.arrive)}</strong>${closeness(p.next!.step.stop)}</p>`;
     act = `<a class="btn" href="${mapsUrl(stopOf(p.next!.step.stop).coords)}" target="_blank" rel="noopener">${t().directions}</a>
@@ -412,6 +441,7 @@ async function play(id: string): Promise<void> {
   const s = stopOf(id);
   if (!s.audio) return;
   heard = id;
+  log('PLAY', id);
   const token = ++playToken;
   audio.pause();
   release();
@@ -483,6 +513,7 @@ audio.addEventListener('timeupdate', tick);
 audio.addEventListener('error', () => {
   if (playing === null || !audio.getAttribute('src')) return;
   audioFailed = true;
+  log('AUDIO', `failed ${playing}`);
   paint();
 });
 bar.addEventListener('input', (e) => {
@@ -500,12 +531,14 @@ function startWatch(): void {
     ({ coords }) => {
       gps = 'ok';
       me = { at: [coords.latitude, coords.longitude], accuracy: coords.accuracy };
+      trace();
       refresh();
       paintMe();
       if (seeking) focusMe();
     },
     (e) => {
       gps = e.code === e.PERMISSION_DENIED ? 'denied' : 'failed';
+      log('GPS', gps);
       if (gps === 'denied') { me = null; stopWatch(); }
       refresh();
       paintMe();
@@ -549,7 +582,8 @@ function paintNav(): void {
   const live = !!run && !now().done;
   nav.innerHTML = `<button data-act="now"${on === 'plan' ? ' aria-current="page"' : ''}>${ICON.clock}<span>${live ? t().now2 : t().plan}</span></button>
     <a href="#/map"${on === 'map' ? ' aria-current="page"' : ''}>${ICON.map}<span>${t().map}</span></a>
-    <button data-act="where">${ICON.locate}<span>${t().whereAmI}</span></button>`;
+    <button data-act="where">${ICON.locate}<span>${t().whereAmI}</span></button>
+    ${hotel.test ? `<button data-act="note">${ICON.pencil}<span>${t().note}</span></button>` : ''}`;
 }
 
 /* ---------- preguntas ---------- */
@@ -559,13 +593,13 @@ const quiet = (id: string): boolean => (snoozed.get(id) ?? 0) > Date.now();
 /** Lo que se sabe por la ubicación y la hora. Una pausa no se reconoce por GPS: está donde otra parada. */
 function pending(p: Progress): ReturnType<typeof question> {
   if (!run) return null;
-  const ids = p.rows.map((r) => r.step.stop).filter((id) => !stopOf(id).kind);
-  const n = me ? nearest(tour, ids, me.at) : null;
+  const ids = p.rows.map((r) => r.step.stop);
   const sure = !!me && me.accuracy <= 100;
+  const near = sure ? standingAt(tour, ids, me!.at, me!.accuracy) : null;
   return question(p, Date.now(), {
-    near: sure && n!.metres <= 80 + Math.min(me!.accuracy, 60) ? n!.id : null,
-    tracking: sure && n!.metres <= FAR,
-    snoozed: quiet,
+    near: near && quiet(`gps:${near}`) ? null : near,
+    tracking: sure && nearest(tour, ids, me!.at).metres <= FAR,
+    snoozed: (id) => id !== near && quiet(`time:${id}`),
   });
 }
 
@@ -581,7 +615,7 @@ function paintAsk(): void {
     if (gps === 'ask') {
       html = `<p><strong>${t().askUse}</strong><br>${t().askUse2}</p><div class="two"><button class="btn" data-act="gps-yes">${t().useYes}</button>
         <button class="btn ghost" data-act="gps-no">${t().useNo}</button></div>`;
-    } else if (row && row.state !== 'past' && row.state !== 'here' && !quiet(row.step.stop)) {
+    } else if (row && row.state !== 'past' && row.state !== 'here' && !quiet(`time:${row.step.stop}`)) {
       html = `<p><strong>${t().askTime} ${esc(nameOf(row.step.stop))}?</strong></p>${buttons(row.step.stop, 'audio', t().justListening)}`;
     } else if (q) {
       html = q.why === 'gps'
@@ -591,6 +625,10 @@ function paintAsk(): void {
   }
   if (ask.dataset.html === html) return;
   ask.dataset.html = html;
+  // `asked` evita apuntar dos veces la misma pregunta.
+  const text = html.replace(/<div class="two">.*/s, '').replace(/<[^>]+>/g, '');
+  if (text && text !== asked) log('ASKED', text);
+  asked = text;
   ask.innerHTML = html;
   ask.hidden = !html;
 }
@@ -598,14 +636,71 @@ function paintAsk(): void {
 function answer(id: string, why: string | undefined, yes: boolean): void {
   const p = now();
   if (heard === id) heard = null;
+  log('ANSWER', `${yes ? 'yes' : 'no'} · ${id} · ${why}`);
   if (yes) {
+    if (waiting()) run = { ...run!, startedAt: Date.now() };
     // Preguntado por la hora, se da por bueno que llegó cuando tocaba.
     const row = p.rows.find((r) => r.step.stop === id)!;
     setRun(arrive(tour, run!, id, why === 'time' ? Math.min(row.due, Date.now()) : Date.now()));
     goTo(`#/stop/${id}`);
   } else {
-    snoozed.set(id, Date.now() + 10 * 60_000);
+    // En un paseo corto, diez minutos sin preguntar es saltarse la parada.
+    const until = Date.now() + Math.min(10, run!.hours * 6) * 60_000;
+    snoozed.set(`time:${id}`, until);
+    // «Sólo escucho» lejos del sitio no quita que se le pregunte al llegar.
+    const here = !!me && standingAt(tour, p.rows.map((r) => r.step.stop), me.at, me.accuracy) === id;
+    if (why !== 'audio' || here) snoozed.set(`gps:${id}`, until);
     render();
+  }
+}
+
+/* ---------- cuaderno de pruebas ---------- */
+
+function log(kind: string, text: string): void {
+  if (hotel.test) addEntry(kind, text);
+}
+
+/** Por dónde se va: un punto cada 20 m, o cada minuto si está quieto. */
+function trace(): void {
+  if (!hotel.test || !me) return;
+  if (traced && Date.now() - traced.t < 60_000 && haversine(traced.at, me.at) < 20) return;
+  traced = { at: me.at, t: Date.now() };
+  log('AT', place());
+}
+
+function place(): string {
+  if (!me) return `no position (${gps})`;
+  const n = nearest(tour, tour.stops.map((s) => s.id), me.at);
+  return `${me.at.map((x) => x.toFixed(5)).join(',')} ±${Math.round(me.accuracy)} m · ${Math.round(n.metres)} m from ${n.id}`;
+}
+
+function openNote(): void {
+  const count = readDiary().filter((e) => e.kind === 'NOTE').length;
+  noteBox.innerHTML = `<h2>${t().noteTitle}</h2><p class="hint">${t().noteHint}</p><textarea rows="4" aria-label="${t().noteTitle}"></textarea>
+    <button class="btn" data-act="note-save">${t().save}</button>
+    <button class="btn ghost" data-act="note-copy">${t().copyAll}${count ? ` · ${count}` : ''}</button><p class="hint" id="note-said" role="status">${t().noteWarn}</p>
+    <div class="ends"><button class="link" data-act="note-wipe">${t().wipe}</button><button class="link" data-act="note-close">${t().cancel}</button></div>`;
+  noteBox.showModal();
+}
+
+function saveNote(): void {
+  const box = noteBox.querySelector('textarea')!;
+  const text = box.value.trim();
+  if (!text) return box.focus();
+  const p = now();
+  const row = p.current ?? p.next;
+  log('NOTE', `${text}  [${location.hash || '#/'} · ${row ? `${row.state} ${row.step.stop}` : 'done'} · ${lang}${playing ? ` · playing ${playing} ${clock(audio.currentTime)}` : ''} · ${place()}]`);
+  noteBox.close();
+}
+
+async function copyNotes(): Promise<void> {
+  const said = document.getElementById('note-said')!;
+  const text = diaryText(readDiary(), `${tour.id} · ${navigator.userAgent}`);
+  try {
+    await navigator.clipboard.writeText(text);
+    said.textContent = t().copied;
+  } catch {
+    said.textContent = t().copyFail;
   }
 }
 
@@ -676,13 +771,19 @@ document.addEventListener('click', (e) => {
       if (location.hash === '#/map') render();
       else goTo('#/map');
       return void setTimeout(focusMe, 60);
+    case 'note': return openNote();
+    case 'note-save': return saveNote();
+    case 'note-copy': return void copyNotes();
+    case 'note-close': return noteBox.close();
+    case 'note-wipe': if (confirm(t().wipeSure)) { clearDiary(); noteBox.close(); } return;
     case 'yes': case 'no': return answer(el.dataset.id!, el.dataset.why, el.dataset.act === 'yes');
     case 'gps-yes': write('tour:gps', 'yes'); startWatch(); return render();
     case 'gps-no': write('tour:gps', 'no'); gps = 'off'; return render();
     case 'hours': hours = Number(el.dataset.h); return goTo('#/plan');
-    case 'start': setRun(newRun(hours, Date.now())); return scrollTo(0, 0);
+    case 'start': log('START', `${hours} h`); setRun(newRun(hours, Date.now())); return scrollTo(0, 0);
     case 'arrive': return answer(el.dataset.id!, 'tap', true);
     case 'leave': {
+      log('LEAVE', now().current?.step.stop ?? '');
       setRun(leave(run!, Date.now()));
       const next = now().next;
       return goTo(next ? `#/stop/${next.step.stop}` : '#/plan');

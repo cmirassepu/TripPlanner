@@ -158,7 +158,7 @@ npm run print -- <trip> <out.html>  # the printable copy: bookings, hotels and e
 npm run guide -- <trip> <out.html>  # the illustrated guide for a tablet (then Chrome prints it to PDF)
 npm run ebook -- <trip> <out.epub>  # the reading book for an e-reader (Mac only: uses sips)
 npm run audiobook -- <folder> <out.epub> "<title>"  # audio guide scripts (one .txt per chapter) as an EPUB
-node scripts/tour-voice.ts           # placeholder voice for the mockup tour (Linux: pico2wave, ffmpeg)
+node scripts/tour-voice.ts <tour> [voice] [stops]  # speaks the tour scripts (needs TOUR_VOICE_MODEL: the Supertonic 3 model; ffmpeg)
 npm run audio -- <scripts> <audios> <trip> <out>  # names the spoken chapters for the app and writes payload.audio
 ```
 
@@ -183,7 +183,7 @@ src/render/    a day as a standalone HTML page (the printable fallback) and the 
 src/ui/        the app: routes and state, screens, event handling
 src/store/     IndexedDB storage and install detection
 src/sw/        the service worker
-src/tour/      a separate page (`web/tour/?h=<hotel>`): a mockup audio tour opened from a QR code (`run.ts` its clock, `art.ts` the map drawings, `place.ts` GPS)
+src/tour/      a separate page (`web/tour/?h=<hotel>`): a mockup audio tour opened from a QR code (`run.ts` its clock, `art.ts` the map drawings, `place.ts` GPS, `report.ts` the street-test notebook for hotels with `test`)
 ```
 
 The data flows trip file → validator → schedule → screen. `Prep Docs/` holds the

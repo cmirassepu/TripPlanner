@@ -197,15 +197,15 @@
       "audio": {
         "es": {
           "file": "es/giralda.mp3",
-          "seconds": 42,
-          "bytes": 250797,
-          "v": "6dacf523"
+          "seconds": 38,
+          "bytes": 300347,
+          "v": "3b6e780e"
         },
         "en": {
           "file": "en/giralda.mp3",
-          "seconds": 37,
-          "bytes": 224013,
-          "v": "8cd77126"
+          "seconds": 33,
+          "bytes": 262313,
+          "v": "24b7e9ca"
         }
       },
       "map": [
@@ -234,15 +234,15 @@
       "audio": {
         "es": {
           "file": "es/alcazar.mp3",
-          "seconds": 43,
-          "bytes": 260733,
-          "v": "268268a5"
+          "seconds": 39,
+          "bytes": 310378,
+          "v": "7da7ed15"
         },
         "en": {
           "file": "en/alcazar.mp3",
-          "seconds": 37,
-          "bytes": 220701,
-          "v": "a9974b2e"
+          "seconds": 34,
+          "bytes": 273807,
+          "v": "ac375857"
         }
       },
       "map": [
@@ -271,15 +271,15 @@
       "audio": {
         "es": {
           "file": "es/santa-cruz.mp3",
-          "seconds": 38,
-          "bytes": 225453,
-          "v": "55a65554"
+          "seconds": 33,
+          "bytes": 265448,
+          "v": "935b700f"
         },
         "en": {
           "file": "en/santa-cruz.mp3",
-          "seconds": 32,
-          "bytes": 189453,
-          "v": "5954ea51"
+          "seconds": 29,
+          "bytes": 228876,
+          "v": "c5dd68fd"
         }
       },
       "map": [
@@ -332,15 +332,15 @@
       "audio": {
         "es": {
           "file": "es/plaza-espana.mp3",
-          "seconds": 38,
-          "bytes": 230781,
-          "v": "80ea99f3"
+          "seconds": 33,
+          "bytes": 266910,
+          "v": "089bb9b8"
         },
         "en": {
           "file": "en/plaza-espana.mp3",
-          "seconds": 35,
-          "bytes": 208461,
-          "v": "cb833d4b"
+          "seconds": 33,
+          "bytes": 261268,
+          "v": "0b335f04"
         }
       },
       "map": [
@@ -369,15 +369,15 @@
       "audio": {
         "es": {
           "file": "es/pilatos.mp3",
-          "seconds": 31,
-          "bytes": 186717,
-          "v": "327f4b70"
+          "seconds": 27,
+          "bytes": 219890,
+          "v": "1e2d8099"
         },
         "en": {
           "file": "en/pilatos.mp3",
           "seconds": 28,
-          "bytes": 168429,
-          "v": "096d946a"
+          "bytes": 226159,
+          "v": "2c8ce6c9"
         }
       },
       "map": [
@@ -406,15 +406,15 @@
       "audio": {
         "es": {
           "file": "es/setas.mp3",
-          "seconds": 28,
-          "bytes": 165693,
-          "v": "3a638091"
+          "seconds": 24,
+          "bytes": 189588,
+          "v": "183f3148"
         },
         "en": {
           "file": "en/setas.mp3",
-          "seconds": 25,
-          "bytes": 147837,
-          "v": "30d94430"
+          "seconds": 21,
+          "bytes": 169735,
+          "v": "7330f86f"
         }
       },
       "map": [
@@ -443,15 +443,15 @@
       "audio": {
         "es": {
           "file": "es/triana.mp3",
-          "seconds": 29,
-          "bytes": 171597,
-          "v": "c29aa44b"
+          "seconds": 25,
+          "bytes": 201500,
+          "v": "7e17deeb"
         },
         "en": {
           "file": "en/triana.mp3",
-          "seconds": 25,
-          "bytes": 151005,
-          "v": "2a3afdeb"
+          "seconds": 23,
+          "bytes": 187498,
+          "v": "0e01aeaa"
         }
       },
       "map": [

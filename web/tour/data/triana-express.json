@@ -1,0 +1,281 @@
+{
+  "id": "triana-express",
+  "title": {
+    "es": "Triana en 30 minutos",
+    "en": "Triana in 30 minutes"
+  },
+  "scene": "triana",
+  "options": [
+    {
+      "hours": 0.5,
+      "steps": [
+        {
+          "stop": "plaza-cuba",
+          "stay": 2
+        },
+        {
+          "stop": "betis",
+          "stay": 4
+        },
+        {
+          "stop": "santa-ana",
+          "stay": 4
+        },
+        {
+          "stop": "marineros",
+          "stay": 3,
+          "optional": true
+        },
+        {
+          "stop": "altozano",
+          "stay": 3
+        }
+      ]
+    }
+  ],
+  "walks": {
+    "plaza-cuba": {
+      "betis": 5,
+      "santa-ana": 7,
+      "marineros": 8,
+      "altozano": 12
+    },
+    "betis": {
+      "plaza-cuba": 5,
+      "santa-ana": 3,
+      "marineros": 4,
+      "altozano": 7
+    },
+    "santa-ana": {
+      "betis": 3,
+      "marineros": 2,
+      "plaza-cuba": 7,
+      "altozano": 5
+    },
+    "marineros": {
+      "santa-ana": 2,
+      "altozano": 4,
+      "plaza-cuba": 8,
+      "betis": 4
+    },
+    "altozano": {
+      "marineros": 4,
+      "plaza-cuba": 12,
+      "betis": 7,
+      "santa-ana": 5
+    }
+  },
+  "mapVia": {
+    "plaza-cuba>betis": [
+      [
+        690,
+        1035
+      ]
+    ],
+    "betis>santa-ana": [
+      [
+        410,
+        822
+      ]
+    ],
+    "santa-ana>marineros": [
+      [
+        365,
+        700
+      ]
+    ],
+    "marineros>altozano": [
+      [
+        250,
+        415
+      ]
+    ]
+  },
+  "stops": [
+    {
+      "id": "plaza-cuba",
+      "name": {
+        "es": "Plaza de Cuba",
+        "en": "Plaza de Cuba"
+      },
+      "teaser": {
+        "es": "Donde empieza la otra orilla",
+        "en": "Where the other bank begins"
+      },
+      "coords": [
+        37.38,
+        -5.9984
+      ],
+      "map": [
+        590,
+        1190
+      ],
+      "script": {
+        "es": "Bienvenido a Triana. Mira la calle que cruza el río: es el puente de San Telmo, abierto en 1931. Su tramo central se levantaba para que los barcos pudieran entrar hasta el corazón de la ciudad.\n\nEsta plaza es una frontera. A un lado queda Los Remedios, un barrio del siglo veinte, de avenidas rectas. Al otro, Triana, que es muchísimo más antigua.\n\nDurante siglos, esta fue la otra orilla: la de los marineros, los alfareros y el flamenco. Todavía hay quien dice que es primero de Triana, y después de Sevilla.\n\nVamos a caminar hasta el puente viejo, con cuatro paradas más. Es una media hora. Para empezar, ve hacia el puente, pero no lo cruces. Justo antes, gira a la izquierda por la calle Betis, y síguela con el río a tu derecha.",
+        "en": "Welcome to Triana. Look at the road crossing the river. That is the San Telmo Bridge, opened in 1931. Its middle section used to lift, so that ships could sail right into the heart of the city.\n\nThis square is a border. On one side is Los Remedios, a twentieth-century neighbourhood of straight avenues. On the other is Triana, which is far, far older.\n\nFor centuries this was the other bank: the side of the sailors, the potters and flamenco. Some people will still tell you they are from Triana first, and from Seville second.\n\nWe are going to walk to the old bridge, with four more stops. It takes about half an hour. To begin, go towards the bridge, but do not cross it. Just before it, turn left into Calle Betis, and follow it with the river on your right."
+      },
+      "audio": {
+        "es": {
+          "file": "es/plaza-cuba.mp3",
+          "seconds": 51,
+          "bytes": 411315,
+          "v": "afe0b27f"
+        },
+        "en": {
+          "file": "en/plaza-cuba.mp3",
+          "seconds": 49,
+          "bytes": 390626,
+          "v": "777416a4"
+        }
+      }
+    },
+    {
+      "id": "betis",
+      "name": {
+        "es": "Calle Betis",
+        "en": "Calle Betis"
+      },
+      "teaser": {
+        "es": "Una calle con nombre de río",
+        "en": "A street named after a river"
+      },
+      "coords": [
+        37.3825,
+        -5.9991
+      ],
+      "map": [
+        590,
+        860
+      ],
+      "script": {
+        "es": "Acércate al muro y mira a la otra orilla. Esa torre es la Torre del Oro. La terminaron los almohades hacia 1221, para vigilar el río. El remate redondo de arriba es muy posterior, de 1760. ¿Y el oro? Se cuenta que guardaba los tesoros de América, pero es una leyenda.\n\nLa calle en la que estás se llama Betis, casi igual que llamaban los romanos a este río: Baetis. Los árabes lo llamaron el río grande, y de ahí viene Guadalquivir.\n\nSi vuelves en julio, en la fiesta de Santa Ana, verás un palo muy largo que sale por encima del agua. Hay que llegar a la punta sin caerse. Casi todos acaban en el río.\n\nAhora sigue con el río a tu derecha y toma la calle Duarte, a la izquierda. Al final, gira a la derecha por la calle Pureza. Verás a tu derecha una casa con grandes columnas: en ese lugar se formaban los marineros que iban a América. La iglesia está muy cerca, por la primera calle a la izquierda.",
+        "en": "Go up to the wall and look across the water. That tower is the Torre del Oro, the Tower of Gold. The Almohads, who ruled Seville at the time, finished it around 1221 to guard the river. The small round top is much later, from 1760. And the gold? People say it was full of treasure from America, but that is a legend.\n\nThe street you are standing on is called Betis, which is almost what the Romans called this river: Baetis. The Arabs called it the great river, and that became Guadalquivir.\n\nIf you come back in July, for the feast of Saint Anne, you will see a very long pole sticking out over the water. The idea is to reach the end without falling. Almost everybody ends up in the river.\n\nNow walk on, with the river on your right, and take Calle Duarte, on the left. At the end, turn right into Calle Pureza. On your right you will see a house with tall columns. On that spot, sailors were trained for the voyages to America. The church is very close, down the first street on the left."
+      },
+      "audio": {
+        "es": {
+          "file": "es/betis.mp3",
+          "seconds": 64,
+          "bytes": 513506,
+          "v": "69623b13"
+        },
+        "en": {
+          "file": "en/betis.mp3",
+          "seconds": 63,
+          "bytes": 507655,
+          "v": "055ca869"
+        }
+      }
+    },
+    {
+      "id": "santa-ana",
+      "name": {
+        "es": "Iglesia de Santa Ana",
+        "en": "Santa Ana church"
+      },
+      "teaser": {
+        "es": "La catedral de Triana",
+        "en": "The cathedral of Triana"
+      },
+      "coords": [
+        37.38295,
+        -6.0006
+      ],
+      "map": [
+        215,
+        800
+      ],
+      "script": {
+        "es": "Esta es Santa Ana, la iglesia que en Triana llaman su catedral. La mandó construir el rey Alfonso décimo en la segunda mitad del siglo trece, poco después de la conquista cristiana. Se la suele considerar la primera iglesia que se levantó de nueva planta en aquella Sevilla.\n\nHay una leyenda. El rey tenía una enfermedad en los ojos, le pidió ayuda a Santa Ana, se curó, y le dio las gracias con esta iglesia.\n\nMira los muros, tan altos y tan sólidos. Triana se inundaba una y otra vez. Cuando el río entraba en las calles, los vecinos corrían a refugiarse aquí.\n\nSi está abierta, entra un momento y busca la pila bautismal, de 1499. La llaman la pila de los gitanos, porque en ella se bautizaron muchísimas familias gitanas del barrio. Dicen que el niño que se bautiza ahí sale con buena voz para el flamenco.\n\nCuando quieras seguir, vuelve a la calle Pureza y gira a la izquierda. La próxima parada está a dos minutos.",
+        "en": "This is Santa Ana, the church that Triana calls its cathedral. King Alfonso the Tenth ordered it in the second half of the thirteenth century, not long after the Christian conquest. It is often described as the first completely new church in that Seville.\n\nThere is a legend. The king had a disease of the eyes. He prayed to Saint Anne, he was cured, and he thanked her with this church.\n\nLook at the walls, so high and so solid. Triana flooded again and again. When the river came into the streets, the neighbours ran here for shelter.\n\nIf it is open, go in for a moment and look for the baptismal font, from 1499. It is known as the font of the gypsies, because so many Roma families from the neighbourhood were baptised in it. They say that a child baptised there will have a good voice for flamenco.\n\nWhen you are ready, go back to Calle Pureza and turn left. The next stop is two minutes away."
+      },
+      "audio": {
+        "es": {
+          "file": "es/santa-ana.mp3",
+          "seconds": 63,
+          "bytes": 501177,
+          "v": "2c4730d9"
+        },
+        "en": {
+          "file": "en/santa-ana.mp3",
+          "seconds": 56,
+          "bytes": 449350,
+          "v": "828a388e"
+        }
+      }
+    },
+    {
+      "id": "marineros",
+      "name": {
+        "es": "Capilla de los Marineros",
+        "en": "Sailors’ Chapel"
+      },
+      "teaser": {
+        "es": "De iglesia a cabaret, y vuelta",
+        "en": "From church to cabaret and back"
+      },
+      "coords": [
+        37.38398,
+        -6.00108
+      ],
+      "map": [
+        430,
+        520
+      ],
+      "script": {
+        "es": "Busca el número 53, con un cuadro de azulejos a cada lado de la puerta. A la izquierda, el Cristo de las Tres Caídas. A la derecha, la Esperanza de Triana.\n\nEs la Capilla de los Marineros, y ha tenido una vida sorprendente. Se terminó en 1815, y en 1868 se la quedó el Estado. Unos años después la compraron dos ingleses en una subasta, y fue iglesia anglicana. Luego fue teatro, cabaret, cine, y almacén de corcho y de carbón. La hermandad la recuperó en 1940, por un precio simbólico.\n\nHoy es el corazón del barrio. En la madrugada del Viernes Santo, la Esperanza sale de Triana hacia Sevilla, rodeada de miles de personas.\n\nSi la puerta está abierta, puedes entrar en silencio. La Virgen está en el altar mayor.\n\nDespués, sigue por la calle Pureza hasta el final. Allí gira a la derecha, hacia el puente.",
+        "en": "Look for number 53, with a picture made of tiles on each side of the door. On the left is Christ, falling under the cross. On the right is Our Lady of Hope, the Esperanza de Triana.\n\nThis is the Sailors' Chapel, and it has had a surprising life. It was finished in 1815, and in 1868 the state took it over. A few years later two Englishmen bought it at an auction, and it became an Anglican church. After that it was a theatre, a cabaret, a cinema, and a store for cork and coal. The brotherhood got it back in 1940, for a symbolic price.\n\nToday it is the heart of the neighbourhood. In the early hours of Good Friday, the Virgin leaves Triana for Seville, with thousands of people around her.\n\nIf the door is open, you can go in quietly. She is above the main altar.\n\nAfterwards, follow Calle Pureza to the very end. There, turn right, towards the bridge."
+      },
+      "audio": {
+        "es": {
+          "file": "es/marineros.mp3",
+          "seconds": 59,
+          "bytes": 472964,
+          "v": "cb9f6c53"
+        },
+        "en": {
+          "file": "en/marineros.mp3",
+          "seconds": 57,
+          "bytes": 455201,
+          "v": "558318fa"
+        }
+      }
+    },
+    {
+      "id": "altozano",
+      "name": {
+        "es": "Puente de Triana",
+        "en": "Triana Bridge"
+      },
+      "teaser": {
+        "es": "Barcas, hierro e Inquisición",
+        "en": "Boats, iron and the Inquisition"
+      },
+      "coords": [
+        37.38546,
+        -6.00289
+      ],
+      "map": [
+        290,
+        240
+      ],
+      "script": {
+        "es": "Has llegado a la puerta de Triana. Mira el puente de hierro. Desde 1171, por aquí se cruzaba sobre una fila de barcas atadas con cadenas, con tablas encima. Así se pasó el río durante casi setecientos años. Este puente lo sustituyó en 1852. Se inspiró en uno de París que ya no existe, así que la copia ha vivido más que el original.\n\nLa capilla pequeña de ladrillo, junto al puente, es de 1928. La hizo Aníbal González, el arquitecto de la Plaza de España. En el barrio la llaman el mechero, por su forma.\n\nY ahora, la parte oscura. El mercado que tienes al lado está encima de un castillo, el de San Jorge. En 1481 se instaló en él la Inquisición, y aquí tuvo su sede en Sevilla durante la mayor parte de tres siglos. El callejón que baja junto al mercado todavía se llama Callejón de la Inquisición.\n\nAquí termina nuestro paseo. Entra en el mercado a comer algo, o cruza el puente y párate a la mitad: desde allí se ve toda la calle Betis. Gracias por caminar con nosotros.",
+        "en": "You have reached the front door of Triana. Look at the iron bridge. From 1171, people crossed here on a row of boats, chained together, with planks on top. That is how you crossed the river for almost seven hundred years. This bridge replaced the boats in 1852. It was modelled on one in Paris that no longer exists, so the copy has outlived the original.\n\nThe little brick chapel beside the bridge is from 1928. It is by Aníbal González, the architect of Plaza de España. People here call it the lighter, because of its shape.\n\nAnd now, the dark part. The market next to you stands on top of a castle, the castle of San Jorge. In 1481 the Inquisition moved in, and this was its seat in Seville for most of the next three centuries. The alley beside the market is still called the Alley of the Inquisition.\n\nOur walk ends here. Go into the market for something to eat, or cross the bridge and stop halfway: from there you can see the whole of Calle Betis. Thank you for walking with us."
+      },
+      "audio": {
+        "es": {
+          "file": "es/altozano.mp3",
+          "seconds": 72,
+          "bytes": 579335,
+          "v": "fb75160d"
+        },
+        "en": {
+          "file": "en/altozano.mp3",
+          "seconds": 65,
+          "bytes": 519985,
+          "v": "6d922e32"
+        }
+      }
+    }
+  ]
+}

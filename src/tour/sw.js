@@ -6,9 +6,9 @@
  * hay red (o tarda), sale lo guardado. Los audios no pasan por aquí: la página
  * los guarda en su propia caché al pulsar «Download for offline».
  */
-const CACHE = 'tour-shell-v1';
+const CACHE = 'tour-shell-v2';
 const PATIENCE = 4000;
-const SHELL = ['./', './tour.js', './tour.css', './bricolage-latin.woff2', './data/hotels.json', './data/seville-demo.json'];
+const SHELL = ['./', './tour.js', './tour.css', './bricolage-latin.woff2', './data/hotels.json', './data/seville-demo.json', './data/triana-express.json'];
 
 self.addEventListener('install', (event) => {
   self.skipWaiting();

@@ -13,9 +13,13 @@ export interface Hotel {
   name: string;
   color: string;
   tour: string;
-  /** Minutos a pie desde la puerta del hotel hasta la primera parada. */
+  /**
+   * Minutos a pie desde la puerta del hotel hasta la primera parada. 0: el
+   * recorrido empieza en su primera parada, y el reloj, al llegar a ella. */
   walkToFirst: number;
   active: boolean;
+  /** Para probarlo en la calle: guarda un cuaderno de notas y sucesos en el teléfono. */
+  test?: boolean;
 }
 
 export interface TourAudio {
@@ -48,6 +52,7 @@ export interface Step {
 }
 
 export interface Option {
+  /** 0.5 es media hora. */
   hours: number;
   steps: Step[];
 }
@@ -55,7 +60,9 @@ export interface Option {
 export interface Tour {
   id: string;
   title: Text;
-  /** El mismo recorrido en 4, 6 u 8 horas. */
+  /** El fondo de la lámina (ver `art.ts`). */
+  scene?: 'seville' | 'triana';
+  /** El mismo recorrido en varias duraciones. */
   options: Option[];
   /** Minutos a pie entre cada par de paradas: hacen falta todos para poder saltarse una. */
   walks: Record<string, Record<string, number>>;

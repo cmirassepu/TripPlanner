@@ -12,5 +12,13 @@
     "tour": "seville-demo",
     "active": false,
     "walkToFirst": 5
+  },
+  "triana-test": {
+    "name": "Hotel Demo",
+    "color": "#A5432B",
+    "tour": "triana-express",
+    "active": true,
+    "walkToFirst": 0,
+    "test": true
   }
 }

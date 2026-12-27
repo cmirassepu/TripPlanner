@@ -12,7 +12,7 @@ import type { Progress } from './run.ts';
 const W = 1000;
 const H = 1360;
 /** Píxeles de arriba que tapan los controles: con todo a la vista, la lámina empieza debajo. */
-const TOP = 74;
+const TOP = 66;
 
 /** Una curva suave que pasa por todos los puntos. */
 export function curve(pts: readonly Point[]): string {

@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
-import { arrive, canRestore, leave, loadRun, newRun, progress, restore, skip, suggestSkip, undo } from '../src/tour/run.ts';
+import { arrive, leave, loadRun, newRun, progress, question, restore, skip, suggestSkip, undo } from '../src/tour/run.ts';
 import { ART } from '../src/tour/art.ts';
 import { nearest, toMap, whereInTour } from '../src/tour/place.ts';
 import { audiosOf, clock, findHotel, parseRoute, pickLang, type Hotel, type Tour } from '../src/tour/model.ts';
@@ -77,17 +77,31 @@ test('con retraso propone saltarse algo, y saltárselo lo recupera', () => {
   const after = skip(r, offer.stop);
   assert.ok(Math.abs(delay(after, 105)) < 40);
   assert.equal(delay(r, 105) - delay(after, 105), offer.saves / 60_000);
-  assert.ok(canRestore(demo, after, offer.stop));
   assert.equal(delay(restore(after, offer.stop), 105), 40);
 });
 
-test('llegar a una parada más adelante salta las de en medio y cierra la actual', () => {
+test('ir a otra parada reordena el plan sin perder ninguna', () => {
   let r = arrive(demo, newRun(4, T0), 'giralda', min(5));
   r = arrive(demo, r, 'santa-cruz', min(40));
-  assert.deepEqual(r.skipped, ['alcazar']);
-  assert.equal(r.log.giralda.leave, min(40));
-  assert.equal(canRestore(demo, r, 'alcazar'), false);
+  assert.deepEqual(at(r, 40).rows.map((x) => x.step.stop), ['giralda', 'santa-cruz', 'alcazar', 'plaza-espana']);
+  assert.deepEqual(r.skipped, []);
+  // No avisó al salir: se cuenta que salió lo que se tarda en venir (5 min).
+  assert.equal(r.log.giralda.leave, min(35));
   assert.equal(undo(r).log['santa-cruz'], undefined);
+  assert.equal(at(undo(r), 40).rows[1].step.stop, 'alcazar');
+});
+
+test('pregunta por el GPS o por la hora, y no insiste', () => {
+  const r = newRun(4, T0);
+  const ask = (m: number, seen: { near?: string; tracking?: boolean; no?: boolean } = {}) =>
+    question(at(r, m), min(m), { near: seen.near ?? null, tracking: !!seen.tracking, snoozed: () => !!seen.no });
+  assert.equal(ask(5), null);
+  assert.deepEqual(ask(10), { stop: 'giralda', why: 'time' });
+  assert.equal(ask(10, { tracking: true }), null); // el GPS dice que aún no está
+  assert.equal(ask(10, { no: true }), null);
+  assert.deepEqual(ask(3, { near: 'alcazar', tracking: true }), { stop: 'alcazar', why: 'gps' });
+  const here = arrive(demo, r, 'giralda', min(5));
+  assert.equal(question(at(here, 200), min(200), { near: 'giralda', tracking: true, snoozed: () => false }), null);
 });
 
 test('acaba al salir de la última, y lo guardado caduca', () => {

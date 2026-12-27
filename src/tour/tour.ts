@@ -12,7 +12,7 @@ import {
 import { mapHtml, MapView } from './map.ts';
 import { FAR, nearest, toMap, whereInTour, type Point } from './place.ts';
 import {
-  arrive, canRestore, leave, loadRun, newRun, optionOf, progress, restore, skip, suggestSkip, TOLERANCE, undo,
+  arrive, leave, loadRun, newRun, optionOf, progress, question, restore, skip, suggestSkip, TOLERANCE, undo,
   type Progress, type Row, type Run,
 } from './run.ts';
 
@@ -20,16 +20,18 @@ const AUDIO_CACHE = 'tour-audio-v1';
 
 const UI = {
   en: {
-    map: 'Map', byTime: 'By time', byPlace: 'By location', follow: 'Follow the tour', goNow: 'Go to now', goHere: 'Go to where I am', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
-    here: 'You are here', from: 'from', far: 'You are far from the tour', finding: 'Finding your location…', away: 'away', seemHere: 'It looks like you’re here',
-    denied: 'Location is blocked for this page. Allow it in your phone’s settings, or follow by time.', noFix: 'Your location can’t be found right now.',
-    howLong: 'How long do you have?', hours: 'hours', see: 'See the plan', resume: 'Continue your tour',
+    map: 'Map', now2: 'Now', whereAmI: 'Where am I?', zoomIn: 'Zoom in', zoomOut: 'Zoom out',
+    here: 'You are here', from: 'from', far: 'You are far from the tour', finding: 'Finding your location…', away: 'away',
+    denied: 'Location is blocked for this page. You can allow it in your phone’s settings.', noFix: 'Your location can’t be found right now.',
+    askGps: 'It looks like you’re at', askGps2: 'Are you there?', askTime: 'Have you arrived at', yes: 'Yes, I’m here', notYet: 'Not yet', justListening: 'Just listening',
+    askUse: 'Shall I notice when you arrive?', askUse2: 'I’ll use your location. It never leaves your phone.', useYes: 'Yes, use my location', useNo: 'No, thanks', stopsBack: 'Finish by',
+    howLong: 'How long do you have?', hours: 'hours', resume: 'Continue your tour',
     ifNow: 'If you start now', finishAt: 'you finish around', startNow: 'Start now', late: 'That is late for visits. A shorter tour may suit you better today.',
     door: 'from the hotel', nearby: 'Close by', until: 'until', optional: 'optional', now: 'Now', plan: 'Plan',
     onTime: 'On time', behind: 'behind', ahead: 'ahead', finish: 'Finish around', of: 'of',
-    walkingTo: 'Walking to', due: 'You should arrive at', arrived: 'I’ve arrived', youAre: 'You’re at', leaveBy: 'Leave by', toKeep: 'to stay on time', moveOn: 'Time to move on',
-    go: 'Go to', finishTour: 'Finish the tour', undo: 'Undo', skipOffer: 'To catch up you could skip', skip: 'Skip', saves: 'saves', skipped: 'Skipped', putBack: 'Put back',
-    hereNow: 'I’m here now', endTour: 'End this tour', endSure: 'End this tour and lose its times?', finished: 'Tour finished', took: 'It took you', again: 'Start another tour',
+    walkingTo: 'Next:', due: 'You should arrive at', youAre: 'You’re at', leaveBy: 'Leave by', toKeep: 'to stay on time', moveOn: 'Time to move on',
+    go: 'Next:', finishTour: 'Finish the tour', undo: 'Undo', skipOffer: 'To catch up you could skip', skip: 'Skip', saves: 'saves', skipped: 'Skipped', putBack: 'Put back',
+    hereNow: 'I’m already here', endTour: 'End this tour', endSure: 'End this tour and lose its times?', finished: 'Tour finished', took: 'It took you', again: 'Start another tour',
     invites: 'invites you to discover', stops: 'stops', walking: 'min walking', listening: 'min of audio',
     download: 'Download for offline', downloading: 'Downloading…',
     saved: 'Saved on this phone. It works without internet.', failed: 'The download stopped. Check your connection and try again.',
@@ -40,16 +42,18 @@ const UI = {
     noAudio: 'This audio could not be loaded. Check your connection.', close: 'Close player', seek: 'Position', back: 'Back 15 seconds',
   },
   es: {
-    map: 'Mapa', byTime: 'Por hora', byPlace: 'Por ubicación', follow: 'Seguir el recorrido', goNow: 'Ir a ahora', goHere: 'Ir a donde estoy', zoomIn: 'Acercar', zoomOut: 'Alejar',
-    here: 'Estás aquí', from: 'de', far: 'Estás lejos del recorrido', finding: 'Buscando tu ubicación…', away: 'de distancia', seemHere: 'Parece que ya estás aquí',
-    denied: 'La ubicación está bloqueada para esta página. Actívala en los ajustes del teléfono o sigue por hora.', noFix: 'Ahora mismo no se encuentra tu ubicación.',
-    howLong: '¿Cuánto tiempo tienes?', hours: 'horas', see: 'Ver el plan', resume: 'Seguir con tu recorrido',
+    map: 'Mapa', now2: 'Ahora', whereAmI: '¿Dónde estoy?', zoomIn: 'Acercar', zoomOut: 'Alejar',
+    here: 'Estás aquí', from: 'de', far: 'Estás lejos del recorrido', finding: 'Buscando tu ubicación…', away: 'de distancia',
+    denied: 'La ubicación está bloqueada para esta página. Puedes activarla en los ajustes del teléfono.', noFix: 'Ahora mismo no se encuentra tu ubicación.',
+    askGps: 'Parece que estás en', askGps2: '¿Ya has llegado?', askTime: '¿Has llegado ya a', yes: 'Sí, estoy aquí', notYet: 'Todavía no', justListening: 'Sólo escucho',
+    askUse: '¿Quieres que note cuándo llegas?', askUse2: 'Usaré tu ubicación. No sale de tu teléfono.', useYes: 'Sí, usar mi ubicación', useNo: 'No, gracias', stopsBack: 'Terminas a las',
+    howLong: '¿Cuánto tiempo tienes?', hours: 'horas', resume: 'Seguir con tu recorrido',
     ifNow: 'Si empiezas ahora', finishAt: 'terminas hacia las', startNow: 'Empezar ahora', late: 'Es tarde para las visitas. Quizá hoy te venga mejor un recorrido más corto.',
     door: 'desde el hotel', nearby: 'Muy cerca', until: 'hasta', optional: 'opcional', now: 'Ahora', plan: 'Plan',
     onTime: 'A tu hora', behind: 'de retraso', ahead: 'de adelanto', finish: 'Terminas hacia las', of: 'de',
-    walkingTo: 'De camino a', due: 'Deberías llegar a las', arrived: 'Ya he llegado', youAre: 'Estás en', leaveBy: 'Sal antes de las', toKeep: 'para ir a tu hora', moveOn: 'Toca seguir',
-    go: 'Ir a', finishTour: 'Terminar el recorrido', undo: 'Deshacer', skipOffer: 'Para recuperar tiempo puedes saltarte', skip: 'Saltar', saves: 'ahorras', skipped: 'Saltada', putBack: 'Recuperar',
-    hereNow: 'Estoy aquí', endTour: 'Terminar este recorrido', endSure: '¿Terminar este recorrido y perder sus horas?', finished: 'Recorrido terminado', took: 'Has tardado', again: 'Empezar otro recorrido',
+    walkingTo: 'Ahora toca:', due: 'Deberías llegar a las', youAre: 'Estás en', leaveBy: 'Sal antes de las', toKeep: 'para ir a tu hora', moveOn: 'Toca seguir',
+    go: 'Siguiente:', finishTour: 'Terminar el recorrido', undo: 'Deshacer', skipOffer: 'Para recuperar tiempo puedes saltarte', skip: 'Saltar', saves: 'ahorras', skipped: 'Saltada', putBack: 'Recuperar',
+    hereNow: 'Ya estoy aquí', endTour: 'Terminar este recorrido', endSure: '¿Terminar este recorrido y perder sus horas?', finished: 'Recorrido terminado', took: 'Has tardado', again: 'Empezar otro recorrido',
     invites: 'te invita a descubrir', stops: 'paradas', walking: 'min andando', listening: 'min de audio',
     download: 'Descargar para usar sin internet', downloading: 'Descargando…',
     saved: 'Guardado en este teléfono. Funciona sin internet.', failed: 'La descarga se ha parado. Revisa la conexión y vuelve a probar.',
@@ -69,12 +73,15 @@ const ICON = {
   map: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4L3 6.500v13.500L9 17.500l6 2.500 6-2.500V4l-6 2.500zM9 4v13.500M15 6.500V20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   check: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   food: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3v7a2 2 0 0 0 4 0V3M9 12v9M16 3c-1.7 1.5-2.5 3.7-2.5 6.5 0 1.8.9 3 2.5 3V21" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>',
+  next: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 5l7 7-7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
   back: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>',
 };
 
 const app = document.getElementById('app')!;
 const bar = document.getElementById('player')!;
-const bubbles = document.getElementById('bubbles')!;
+const nav = document.getElementById('nav')!;
+const ask = document.getElementById('ask')!;
+const bottom = document.getElementById('bottom')!;
 const audio = new Audio();
 audio.preload = 'auto';
 
@@ -84,12 +91,17 @@ let lang: Lang = pickLang(read('tour:lang'), navigator.languages);
 let run: Run | null = null;
 let hours = 0;
 let shown = '';
-/** Qué se sigue: el reloj o la ubicación. Decide adónde lleva la burbuja. */
-let mode: 'time' | 'gps' = 'time';
-let gps: 'off' | 'finding' | 'ok' | 'denied' | 'failed' = 'off';
+/** `ask`: aún no ha dicho si quiere que se use su ubicación. */
+let gps: 'ask' | 'off' | 'finding' | 'ok' | 'denied' | 'failed' = 'ask';
 let me: { at: Point; accuracy: number } | null = null;
 let watch: number | null = null;
-let jumpWhenShown = false;
+/** Ha tocado «Where am I?»: al llegar la posición, el mapa va a ella. */
+let seeking = false;
+/** Suena la audioguía de un sitio en el que no consta que esté. */
+let heard: string | null = null;
+/** Paradas por las que ha dicho «todavía no», y hasta cuándo no se le insiste. */
+const snoozed = new Map<string, number>();
+let changedAt = 0;
 const view = new MapView();
 let playing: string | null = null;
 let objectUrl: string | null = null;
@@ -140,19 +152,24 @@ async function start(): Promise<void> {
   addEventListener('hashchange', () => {
     render();
     scrollTo(0, 0);
-    if (jumpWhenShown) jump(false);
-    jumpWhenShown = false;
+    if (location.hash !== '#/map') seeking = false;
   });
-  addEventListener('scroll', paintBubbles, { passive: true });
+  // Lo de abajo cambia de alto (pregunta, reproductor): el contenido se aparta.
+  new ResizeObserver(() => {
+    document.documentElement.style.setProperty('--bottom', `${bottom.offsetHeight}px`);
+    view.apply();
+  }).observe(bottom);
   addEventListener('resize', () => view.apply());
-  if (run && read('tour:mode') === 'gps') setMode('gps');
+  const use = read('tour:gps');
+  if (use === 'yes' && run) startWatch();
+  else if (use) gps = 'off';
   render();
   // La hora avanza sola; con la pantalla bloqueada no, así que también al volver.
   setInterval(refresh, 15_000);
   document.addEventListener('visibilitychange', () => {
     // Con la pantalla apagada el GPS sólo gasta batería.
     if (document.hidden) stopWatch();
-    else if (mode === 'gps') startWatch();
+    else if (gps === 'ok' || gps === 'finding' || gps === 'failed') startWatch();
     refresh();
   });
 }
@@ -161,6 +178,7 @@ const runKey = (): string => `tour:run:${tour.id}`;
 
 function setRun(next: Run | null): void {
   run = next;
+  changedAt = Date.now();
   if (run) write(runKey(), JSON.stringify(run));
   else try { localStorage.removeItem(runKey()); } catch { /* navegación privada */ }
   render();
@@ -181,12 +199,14 @@ function render(): void {
   view.attach(app.querySelector('.map'));
   paint();
   paintMe();
-  paintBubbles();
+  paintNav();
+  paintAsk();
 }
 
 /** Repinta sólo si la hora ha cambiado algo de lo que se ve. */
 function refresh(): void {
   if (!document.hidden && !view.busy && screen() !== shown) render();
+  paintAsk();
 }
 
 function screen(): string {
@@ -213,13 +233,12 @@ const span = (ms: number): string => {
 const now = (): Progress => progress(tour, run ?? newRun(hours, Date.now()), hotel.walkToFirst, Date.now());
 
 function welcome(): string {
-  const p = progress(tour, newRun(hours, Date.now()), hotel.walkToFirst, Date.now());
-  const walk = p.rows.reduce((n, r) => n + r.walk, 0);
   const choose = `<h2 id="how">${t().howLong}</h2>
-    <div class="options" role="group" aria-labelledby="how">${tour.options.map((o) => `<button data-act="hours" data-h="${o.hours}" aria-pressed="${o.hours === hours}">
-      <strong>${o.hours}</strong> ${t().hours}<small>${o.steps.length} ${t().stops}</small></button>`).join('')}</div>
-    <p class="sum">${walk} ${t().walking} · ${t().ifNow}, ${t().finishAt} ${at(p.end)}</p>
-    <a class="btn" href="#/plan">${t().see}</a>`;
+    <div class="options" role="group" aria-labelledby="how">${tour.options.map((o) => {
+      const end = progress(tour, newRun(o.hours, Date.now()), hotel.walkToFirst, Date.now()).end;
+      return `<button data-act="hours" data-h="${o.hours}"><strong>${o.hours}</strong><span><b>${t().hours}</b>
+        <small>${o.steps.length} ${t().stops} · ${t().stopsBack} ${at(end)}</small></span>${ICON.next}</button>`;
+    }).join('')}</div>`;
   return `<section class="cover">${langs()}
       <p class="hotel">${esc(hotel.name)}</p>
       <p class="invites">${t().invites}</p>
@@ -247,7 +266,7 @@ function plan(): string {
     : status(p);
   const rows: string[] = [];
   let line = !run || p.done;
-  const where = mode === 'gps' && me ? whereInTour(tour, p.rows.filter((r) => r.state !== 'skipped').map((r) => r.step.stop), me.at) : null;
+  const where = me ? whereInTour(tour, p.rows.filter((r) => r.state !== 'skipped').map((r) => r.step.stop), me.at) : null;
   const hereLine = where && !where.far
     ? `<li class="nowline hereline">${t().here} · ${metres(where.metres)} ${t().from} ${esc(nameOf(where.near))}</li>` : '';
   for (const r of p.rows) {
@@ -256,50 +275,46 @@ function plan(): string {
       rows.push(`<li class="nowline">${t().now} · ${at(Date.now())}</li>`);
       line = true;
     }
-    rows.push(row(r));
+    rows.push(row(r, p.rows.indexOf(r)));
   }
   if (hereLine && where!.before === null) rows.push(hereLine);
   if (!line) rows.push(`<li class="nowline">${t().now} · ${at(Date.now())}</li>`);
-  return `${top('#/', hotel.name)}${head}${p.done ? '' : follow()}<ol class="tl">${rows.join('')}</ol>
+  return `${top('#/', hotel.name)}${head}<ol class="tl">${rows.join('')}</ol>
     ${run && !p.done ? `<button class="link" data-act="end">${t().endTour}</button>` : ''}`;
 }
 
 const metres = (m: number): string => (m < 1000 ? `${Math.max(10, Math.round(m / 10) * 10)} m` : `${(m / 1000).toFixed(1)} km`);
 
-/** El interruptor: seguir por la hora o por la ubicación. */
-function follow(): string {
-  const button = (m: typeof mode, icon: string, label: string) =>
-    `<button data-act="mode" data-m="${m}" aria-pressed="${mode === m}" aria-label="${label}">${icon}<span>${label}</span></button>`;
-  const far = mode === 'gps' && me ? nearest(tour, tour.stops.map((s) => s.id), me.at) : null;
-  const note = mode !== 'gps' ? ''
-    : gps === 'denied' ? t().denied : gps === 'failed' && !me ? t().noFix : !me ? t().finding
-    : far!.metres > FAR ? `${t().far} · ${metres(far!.metres)}` : '';
-  return `<div class="follow" role="group" aria-label="${t().follow}">${button('time', ICON.clock, t().byTime)}${button('gps', ICON.locate, t().byPlace)}</div>
-    ${note ? `<p class="hint gps-note" role="status">${note}</p>` : ''}`;
+/** Por qué no sale el punto azul, a quien lo ha pedido. */
+function meNote(): string {
+  if (!seeking) return '';
+  if (gps === 'denied') return t().denied;
+  if (!me) return gps === 'failed' ? t().noFix : t().finding;
+  const d = nearest(tour, tour.stops.map((s) => s.id), me.at).metres;
+  return d > FAR ? `${t().far} · ${metres(d)}` : '';
 }
 
 function map(): string {
-  const p = now();
-  return `<div class="maptop"><a class="back" href="#/plan">${ICON.back}<span>${t().plan}</span></a>${langs()}${follow()}</div>${mapHtml(tour, p, lang, !!run)}
+  const note = meNote();
+  return `<div class="maptop">${langs()}${note ? `<p class="gps-note" role="status">${note}</p>` : ''}</div>${mapHtml(tour, now(), lang, !!run)}
     <div class="zoom"><button data-act="zoom" data-k="1.600" aria-label="${t().zoomIn}">+</button><button data-act="zoom" data-k="0.625" aria-label="${t().zoomOut}">−</button></div>`;
 }
 
 const walkText = (r: Row): string => {
-  const first = optionOf(tour, run?.hours ?? hours).steps[0].stop === r.step.stop;
+  const first = now().rows[0].step.stop === r.step.stop;
   return r.walk === 0 ? t().nearby : `${r.walk} ${t().walk}${first ? ` ${t().door}` : ''}`;
 };
 
-function row(r: Row): string {
+function row(r: Row, i: number): string {
   const s = stopOf(r.step.stop);
-  const n = optionOf(tour, run?.hours ?? hours).steps.indexOf(r.step) + 1;
-  const icon = r.state === 'past' ? ICON.check : s.kind === 'break' ? ICON.food : String(n);
+  const icon = r.state === 'past' ? ICON.check : s.kind === 'break' ? ICON.food : String(i + 1);
   const off = r.state === 'skipped';
   return `<li class="${r.state}${s.kind ? ' break' : ''}"${r.state === 'here' ? ' aria-current="step"' : ''}>
     <div class="t">${off ? '' : `${at(r.arrive)}<small>${t().until} ${at(r.leave)}</small>`}</div>
     <div class="ic">${icon}</div>
     <div class="body"><a class="name" href="#/stop/${s.id}">${esc(s.name[lang])}</a>
       <p class="how">${off ? t().skipped : walkText(r)}${!off && r.step.optional && r.state !== 'past' ? ` · ${t().optional}` : ''}</p>
-      ${off && run && canRestore(tour, run, s.id) ? `<button class="mini" data-act="restore" data-id="${s.id}">${t().putBack}</button>` : ''}
+      ${off ? `<button class="mini" data-act="restore" data-id="${s.id}">${t().putBack}</button>` : ''}
     </div></li>`;
 }
 
@@ -311,7 +326,7 @@ function pace(p: Progress): string {
 }
 
 /** Cómo se va y qué toca hacer: arriba del plan y en la página de la parada. */
-function status(p: Progress): string {
+function status(p: Progress, listen = true): string {
   if (!run) return '';
   const past = p.rows.filter((r) => r.state === 'past');
   if (p.done) {
@@ -326,29 +341,34 @@ function status(p: Progress): string {
     const by = p.current.leave - p.delay;
     what = `<h2>${t().youAre} ${esc(nameOf(p.current.step.stop))}</h2>
       <p>${by > Date.now() ? `${t().leaveBy} <strong>${at(by)}</strong> ${t().toKeep}` : t().moveOn}</p>`;
-    act = `<button class="btn" data-act="leave">${p.next ? `${t().go} ${esc(nameOf(p.next.step.stop))} · ${walkText(p.next)}` : t().finishTour}</button>`;
+    const s = stopOf(p.current.step.stop);
+    act = `${listen && s.audio ? `<a class="btn" href="#/stop/${s.id}" data-act="play" data-id="${s.id}">${ICON.play}<span>${t().listen}</span></a>` : ''}
+      <button class="btn${listen && s.audio ? ' ghost' : ''}" data-act="leave">${p.next ? `${t().go} ${esc(nameOf(p.next.step.stop))} · ${walkText(p.next)}` : t().finishTour}</button>`;
   } else {
-    what = `<h2>${t().walkingTo} ${esc(nameOf(p.next!.step.stop))}</h2><p>${t().due} <strong>${at(p.next!.arrive)}</strong>${closeness(p.next!.step.stop)}</p>`;
-    act = `<button class="btn" data-act="arrive" data-id="${p.next!.step.stop}">${t().arrived}</button>
-      <a class="btn ghost" href="${mapsUrl(stopOf(p.next!.step.stop).coords)}" target="_blank" rel="noopener">${t().directions}</a>`;
+    what = `<h2>${t().walkingTo} ${esc(nameOf(p.next!.step.stop))}</h2><p>${t().due} <strong>${at(unsure(p) ? p.next!.due : p.next!.arrive)}</strong>${closeness(p.next!.step.stop)}</p>`;
+    act = `<a class="btn" href="${mapsUrl(stopOf(p.next!.step.stop).coords)}" target="_blank" rel="noopener">${t().directions}</a>
+      <button class="link" data-act="arrive" data-id="${p.next!.step.stop}">${t().hereNow}</button>`;
   }
-  const offer = suggestSkip(tour, run, hotel.walkToFirst, Date.now());
-  return `<section class="status"><div class="line">${pace(p)}<span>${t().finish} ${at(p.end)}</span></div>
+  const offer = unsure(p) ? null : suggestSkip(tour, run, hotel.walkToFirst, Date.now());
+  return `<section class="status"><div class="line">${unsure(p) ? '' : `${pace(p)}<span>${t().finish} ${at(p.end)}</span>`}</div>
     ${what}${act}
     ${offer ? `<div class="offer"><p>${t().skipOffer} ${esc(nameOf(offer.stop))} · ${t().saves} ${span(offer.saves)}</p>
       <button class="mini" data-act="skip" data-id="${offer.stop}">${t().skip}</button></div>` : ''}
     ${undoButton()}</section>`;
 }
 
-/** Con la ubicación puesta, a cuánto queda; muy cerca, se le sugiere que marque la llegada. */
+/** Ya debería haber llegado y no se sabe: decirle que va tarde sería inventar. */
+const unsure = (p: Progress): boolean => pending(p)?.why === 'time';
+
+/** Con la ubicación puesta, a cuánto queda. */
 function closeness(id: string): string {
-  if (mode !== 'gps' || !me) return '';
-  const m = nearest(tour, [id], me.at).metres;
-  if (m > FAR) return '';
-  return m <= 80 + Math.min(me.accuracy, 60) ? `<br><strong class="near">${t().seemHere}</strong>` : ` · ${metres(m)} ${t().away}`;
+  const m = me ? nearest(tour, [id], me.at).metres : Infinity;
+  return m > FAR ? '' : ` · ${metres(m)} ${t().away}`;
 }
 
-const undoButton = (): string => (run?.undo ? `<button class="link" data-act="undo">${t().undo}</button>` : '');
+/** Deshacer sólo se ofrece justo después de tocar algo. */
+const undoButton = (): string =>
+  run?.undo && Date.now() - changedAt < 60_000 ? `<button class="link" data-act="undo">${t().undo}</button>` : '';
 
 function stop(id: string): string {
   const s = stopOf(id);
@@ -360,9 +380,9 @@ function stop(id: string): string {
   return `${top('#/plan', t().plan)}
     ${r && r.state !== 'skipped' ? `<p class="eyebrow">${at(r.arrive)} – ${at(r.leave)}</p>` : ''}
     <h1>${esc(s.name[lang])}</h1><p class="teaser">${esc(s.teaser[lang])}</p>
-    ${s.audio ? `<button class="btn play${mine ? ' ghost' : ''}" data-act="play" data-id="${id}"></button>` : ''}
+    ${s.audio ? `<button class="btn play" data-act="play" data-id="${id}"></button>` : ''}
     <p class="hint bad" id="audio-error" role="status"></p>
-    ${mine ? status(p) : `<a class="btn ghost" href="${mapsUrl(s.coords)}" target="_blank" rel="noopener">${t().directions}</a>`}
+    ${mine ? status(p, false) : `<a class="btn ghost" href="${mapsUrl(s.coords)}" target="_blank" rel="noopener">${t().directions}</a>`}
     ${jump ? `<button class="link" data-act="arrive" data-id="${id}">${t().hereNow}</button>` : ''}
     ${s.audio ? `<h2>${t().read}</h2>` : ''}<div class="script">${s.script[lang].split('\n\n').map((x) => `<p>${esc(x)}</p>`).join('')}</div>`;
 }
@@ -391,6 +411,7 @@ async function play(id: string): Promise<void> {
   }
   const s = stopOf(id);
   if (!s.audio) return;
+  heard = id;
   const token = ++playToken;
   audio.pause();
   release();
@@ -399,6 +420,7 @@ async function play(id: string): Promise<void> {
   const src = await source(s.audio[lang]);
   if (token !== playToken) return;
   audio.src = src;
+  paintAsk();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.metadata = new MediaMetadata({ title: s.name[lang], artist: hotel.name, album: tour.title[lang] });
   }
@@ -413,8 +435,10 @@ function stopAudio(): void {
   audio.load();
   release();
   playing = null;
+  heard = null;
   audioFailed = false;
   paint();
+  paintAsk();
 }
 
 /** Pinta el botón de la parada y la barra del pie sin rehacer la pantalla. */
@@ -467,13 +491,6 @@ bar.addEventListener('input', (e) => {
 
 /* ---------- dónde y cuándo ---------- */
 
-function setMode(next: typeof mode): void {
-  mode = next;
-  write('tour:mode', mode);
-  if (mode === 'gps') startWatch();
-  else { stopWatch(); gps = 'off'; me = null; }
-}
-
 /** La posición se queda en el teléfono: sólo se usa para pintarla. */
 function startWatch(): void {
   if (watch !== null) return;
@@ -481,13 +498,11 @@ function startWatch(): void {
   if (!me) gps = 'finding';
   watch = navigator.geolocation.watchPosition(
     ({ coords }) => {
-      const first = !me;
       gps = 'ok';
       me = { at: [coords.latitude, coords.longitude], accuracy: coords.accuracy };
       refresh();
       paintMe();
-      paintBubbles();
-      if (first && location.hash === '#/map') jump(true);
+      if (seeking) focusMe();
     },
     (e) => {
       gps = e.code === e.PERMISSION_DENIED ? 'denied' : 'failed';
@@ -508,46 +523,89 @@ function stopWatch(): void {
 function paintMe(): void {
   const dot = app.querySelector<SVGGElement>('#me');
   if (!dot) return;
-  const show = mode === 'gps' && !!me && nearest(tour, tour.stops.map((s) => s.id), me.at).metres <= FAR;
+  const show = !!me && nearest(tour, tour.stops.map((s) => s.id), me.at).metres <= FAR;
   dot.toggleAttribute('hidden', !show);
   if (show) dot.setAttribute('transform', `translate(${toMap(tour, me!.at).join(' ')})`);
 }
 
-/** El sitio de la lámina al que lleva la burbuja: el punto azul o la parada que toca. */
-function mapTarget(): Point | null {
-  if (mode === 'gps') return me && nearest(tour, tour.stops.map((s) => s.id), me.at).metres <= FAR ? toMap(tour, me.at) : null;
-  const p = now();
-  const row = p.current ?? p.next;
-  return row ? stopOf(row.step.stop).map : null;
+function focusMe(): void {
+  if (location.hash !== '#/map' || !me || nearest(tour, tour.stops.map((s) => s.id), me.at).metres > FAR) return;
+  seeking = false;
+  view.focus(toMap(tour, me.at));
 }
 
-const lineShown = (): HTMLElement | null => app.querySelector(mode === 'gps' ? '.hereline' : '.nowline:not(.hereline)');
-
-/** Lleva al momento o al lugar: en el mapa lo centra; en lo demás, abre el plan por esa línea. */
-function jump(smooth: boolean): void {
-  if (location.hash === '#/map') {
-    const to = mapTarget();
-    if (to) view.focus(to);
-    return;
-  }
-  const line = lineShown();
-  if (line) scrollTo({ top: line.getBoundingClientRect().top + scrollY - innerHeight * 0.4, behavior: smooth ? 'smooth' : 'auto' });
+function toNow(): void {
+  const line = app.querySelector('.here, .nowline:not(.hereline)');
+  // Si lo de arriba (qué toca ahora) y la línea caben juntos, no hace falta bajar.
+  if (line && line.getBoundingClientRect().bottom + scrollY > innerHeight - bottom.offsetHeight) {
+    scrollTo({ top: line.getBoundingClientRect().top + scrollY - innerHeight * 0.35, behavior: 'smooth' });
+  } else scrollTo({ top: 0, behavior: 'smooth' });
 }
 
-function paintBubbles(): void {
+/** La barra de abajo: con palabras, para que no haya que explicarla. */
+function paintNav(): void {
   const on = parseRoute(location.hash, tour.stops.map((s) => s.id)).name;
+  nav.hidden = on === 'welcome';
   const live = !!run && !now().done;
-  let go = on === 'map' ? !!mapTarget() && (live || mode === 'gps') : on === 'stop' && (live || mode === 'gps');
-  if (on === 'plan') {
-    // Si la línea ya está a la vista, la burbuja sobra.
-    const box = lineShown()?.getBoundingClientRect();
-    go = !!box && (box.bottom < 0 || box.top > innerHeight);
+  nav.innerHTML = `<button data-act="now"${on === 'plan' ? ' aria-current="page"' : ''}>${ICON.clock}<span>${live ? t().now2 : t().plan}</span></button>
+    <a href="#/map"${on === 'map' ? ' aria-current="page"' : ''}>${ICON.map}<span>${t().map}</span></a>
+    <button data-act="where">${ICON.locate}<span>${t().whereAmI}</span></button>`;
+}
+
+/* ---------- preguntas ---------- */
+
+const quiet = (id: string): boolean => (snoozed.get(id) ?? 0) > Date.now();
+
+/** Lo que se sabe por la ubicación y la hora. Una pausa no se reconoce por GPS: está donde otra parada. */
+function pending(p: Progress): ReturnType<typeof question> {
+  if (!run) return null;
+  const ids = p.rows.map((r) => r.step.stop).filter((id) => !stopOf(id).kind);
+  const n = me ? nearest(tour, ids, me.at) : null;
+  const sure = !!me && me.accuracy <= 100;
+  return question(p, Date.now(), {
+    near: sure && n!.metres <= 80 + Math.min(me!.accuracy, 60) ? n!.id : null,
+    tracking: sure && n!.metres <= FAR,
+    snoozed: quiet,
+  });
+}
+
+/** Una pregunta cada vez, abajo y sin tapar: el audio sigue sonando. */
+function paintAsk(): void {
+  let html = '';
+  const p = run ? now() : null;
+  if (p && !p.done) {
+    const row = heard ? p.rows.find((r) => r.step.stop === heard) : undefined;
+    const q = pending(p);
+    const buttons = (id: string, why: string, no: string) => `<div class="two"><button class="btn" data-act="yes" data-id="${id}" data-why="${why}">${t().yes}</button>
+      <button class="btn ghost" data-act="no" data-id="${id}">${no}</button></div>`;
+    if (gps === 'ask') {
+      html = `<p><strong>${t().askUse}</strong><br>${t().askUse2}</p><div class="two"><button class="btn" data-act="gps-yes">${t().useYes}</button>
+        <button class="btn ghost" data-act="gps-no">${t().useNo}</button></div>`;
+    } else if (row && row.state !== 'past' && row.state !== 'here' && !quiet(row.step.stop)) {
+      html = `<p><strong>${t().askTime} ${esc(nameOf(row.step.stop))}?</strong></p>${buttons(row.step.stop, 'audio', t().justListening)}`;
+    } else if (q) {
+      html = q.why === 'gps'
+        ? `<p>${t().askGps} <strong>${esc(nameOf(q.stop))}</strong>. ${t().askGps2}</p>${buttons(q.stop, 'gps', t().notYet)}`
+        : `<p><strong>${t().askTime} ${esc(nameOf(q.stop))}?</strong></p>${buttons(q.stop, 'time', t().notYet)}`;
+    }
   }
-  const html = on === 'welcome' ? '' : `${go ? `<button data-act="jump" aria-label="${mode === 'gps' ? t().goHere : t().goNow}">${mode === 'gps' ? ICON.locate : ICON.clock}</button>` : ''}
-    ${on === 'map' ? '' : `<a href="#/map" aria-label="${t().map}">${ICON.map}</a>`}`;
-  if (bubbles.dataset.html !== html) {
-    bubbles.dataset.html = html;
-    bubbles.innerHTML = html;
+  if (ask.dataset.html === html) return;
+  ask.dataset.html = html;
+  ask.innerHTML = html;
+  ask.hidden = !html;
+}
+
+function answer(id: string, why: string | undefined, yes: boolean): void {
+  const p = now();
+  if (heard === id) heard = null;
+  if (yes) {
+    // Preguntado por la hora, se da por bueno que llegó cuando tocaba.
+    const row = p.rows.find((r) => r.step.stop === id)!;
+    setRun(arrive(tour, run!, id, why === 'time' ? Math.min(row.due, Date.now()) : Date.now()));
+    goTo(`#/stop/${id}`);
+  } else {
+    snoozed.set(id, Date.now() + 10 * 60_000);
+    render();
   }
 }
 
@@ -609,18 +667,21 @@ document.addEventListener('click', (e) => {
   switch (el.dataset.act) {
     case 'reload': return location.reload();
     case 'play': return void play(el.dataset.id!);
-    case 'mode':
-      setMode(el.dataset.m as typeof mode);
-      render();
-      return jump(true);
     case 'zoom': return view.zoom(Number(el.dataset.k));
-    case 'jump':
-      if (location.hash === '#/map' || location.hash === '#/plan') return jump(true);
-      jumpWhenShown = true;
-      return goTo('#/plan');
-    case 'hours': hours = Number(el.dataset.h); return render();
+    case 'now': return location.hash === '#/plan' ? toNow() : goTo('#/plan');
+    case 'where':
+      seeking = true;
+      me = gps === 'ok' ? me : null;
+      startWatch();
+      if (location.hash === '#/map') render();
+      else goTo('#/map');
+      return void setTimeout(focusMe, 60);
+    case 'yes': case 'no': return answer(el.dataset.id!, el.dataset.why, el.dataset.act === 'yes');
+    case 'gps-yes': write('tour:gps', 'yes'); startWatch(); return render();
+    case 'gps-no': write('tour:gps', 'no'); gps = 'off'; return render();
+    case 'hours': hours = Number(el.dataset.h); return goTo('#/plan');
     case 'start': setRun(newRun(hours, Date.now())); return scrollTo(0, 0);
-    case 'arrive': setRun(arrive(tour, run!, el.dataset.id!, Date.now())); return goTo(`#/stop/${el.dataset.id}`);
+    case 'arrive': return answer(el.dataset.id!, 'tap', true);
     case 'leave': {
       setRun(leave(run!, Date.now()));
       const next = now().next;

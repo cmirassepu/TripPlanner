@@ -207,7 +207,11 @@
           "bytes": 224013,
           "v": "8cd77126"
         }
-      }
+      },
+      "map": [
+        430,
+        585
+      ]
     },
     {
       "id": "alcazar",
@@ -240,7 +244,11 @@
           "bytes": 220701,
           "v": "a9974b2e"
         }
-      }
+      },
+      "map": [
+        545,
+        850
+      ]
     },
     {
       "id": "santa-cruz",
@@ -273,7 +281,11 @@
           "bytes": 189453,
           "v": "5954ea51"
         }
-      }
+      },
+      "map": [
+        770,
+        625
+      ]
     },
     {
       "id": "break",
@@ -293,7 +305,11 @@
       "script": {
         "es": "Aquí irán dos o tres bares elegidos por alguien de Sevilla, con qué pedir en cada uno.",
         "en": "This is where two or three bars picked by someone from Seville will go, with what to order in each."
-      }
+      },
+      "map": [
+        850,
+        850
+      ]
     },
     {
       "id": "plaza-espana",
@@ -326,7 +342,11 @@
           "bytes": 208461,
           "v": "cb833d4b"
         }
-      }
+      },
+      "map": [
+        750,
+        1160
+      ]
     },
     {
       "id": "pilatos",
@@ -359,7 +379,11 @@
           "bytes": 168429,
           "v": "096d946a"
         }
-      }
+      },
+      "map": [
+        790,
+        345
+      ]
     },
     {
       "id": "setas",
@@ -392,7 +416,11 @@
           "bytes": 147837,
           "v": "30d94430"
         }
-      }
+      },
+      "map": [
+        450,
+        215
+      ]
     },
     {
       "id": "triana",
@@ -425,7 +453,55 @@
           "bytes": 151005,
           "v": "2a3afdeb"
         }
-      }
+      },
+      "map": [
+        104,
+        720
+      ]
     }
-  ]
+  ],
+  "mapVia": {
+    "plaza-espana>pilatos": [
+      [
+        960,
+        930
+      ],
+      [
+        965,
+        560
+      ]
+    ],
+    "*>triana": [
+      [
+        345,
+        628
+      ],
+      [
+        247,
+        598
+      ],
+      [
+        165,
+        628
+      ]
+    ],
+    "giralda>alcazar": [
+      [
+        450,
+        730
+      ]
+    ],
+    "alcazar>santa-cruz": [
+      [
+        660,
+        760
+      ]
+    ],
+    "pilatos>setas": [
+      [
+        620,
+        300
+      ]
+    ]
+  }
 }

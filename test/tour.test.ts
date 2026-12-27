@@ -4,6 +4,8 @@ import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 import { arrive, canRestore, leave, loadRun, newRun, progress, restore, skip, suggestSkip, undo } from '../src/tour/run.ts';
+import { ART } from '../src/tour/art.ts';
+import { nearest, toMap, whereInTour } from '../src/tour/place.ts';
 import { audiosOf, clock, findHotel, parseRoute, pickLang, type Hotel, type Tour } from '../src/tour/model.ts';
 
 const web = new URL('../web/tour/', import.meta.url);
@@ -95,4 +97,26 @@ test('acaba al salir de la última, y lo guardado caduca', () => {
   assert.deepEqual(loadRun(demo, JSON.stringify(r), min(60)), JSON.parse(JSON.stringify(r)));
   assert.equal(loadRun(demo, JSON.stringify(r), min(19 * 60)), null);
   assert.equal(loadRun(demo, '{mal', min(1)), null);
+});
+
+/* ---------- el mapa y la ubicación ---------- */
+
+test('cada parada tiene dibujo, y estar en ella cae en su dibujo', () => {
+  for (const s of demo.stops) {
+    assert.ok(ART[s.id], s.id);
+    if (s.kind === 'break') continue;
+    const [x, y] = toMap(demo, s.coords);
+    assert.ok(Math.hypot(x - s.map[0], y - s.map[1]) <= 2, s.id);
+  }
+});
+
+test('la ubicación se sitúa en su tramo del plan', () => {
+  const ids = ['giralda', 'alcazar', 'santa-cruz', 'plaza-espana'];
+  const stop = (id: string) => demo.stops.find((s) => s.id === id)!.coords;
+  assert.equal(whereInTour(demo, ids, stop('alcazar'))!.before, 'santa-cruz');
+  assert.equal(whereInTour(demo, ids, stop('plaza-espana'))!.before, null);
+  const [a, b] = [stop('santa-cruz'), stop('plaza-espana')];
+  assert.equal(whereInTour(demo, ids, [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2])!.before, 'plaza-espana');
+  assert.equal(whereInTour(demo, ids, [40.4168, -3.7038])!.far, true);
+  assert.equal(nearest(demo, ids, stop('giralda')).metres, 0);
 });

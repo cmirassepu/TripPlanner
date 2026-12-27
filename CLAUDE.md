@@ -183,7 +183,7 @@ src/render/    a day as a standalone HTML page (the printable fallback) and the 
 src/ui/        the app: routes and state, screens, event handling
 src/store/     IndexedDB storage and install detection
 src/sw/        the service worker
-src/tour/      a separate page (`web/tour/?h=<hotel>`): a mockup audio tour opened from a QR code
+src/tour/      a separate page (`web/tour/?h=<hotel>`): a mockup audio tour opened from a QR code (`run.ts` its clock, `art.ts` the map drawings, `place.ts` GPS)
 ```
 
 The data flows trip file → validator → schedule → screen. `Prep Docs/` holds the

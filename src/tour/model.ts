@@ -32,6 +32,8 @@ export interface TourStop {
   teaser: Text;
   script: Text;
   coords: [number, number];
+  /** Dónde va en la lámina del mapa (1000 × 1360). */
+  map: [number, number];
   /** Una pausa para comer: no tiene audio. */
   kind?: 'break';
   audio?: Record<Lang, TourAudio>;
@@ -57,15 +59,17 @@ export interface Tour {
   options: Option[];
   /** Minutos a pie entre cada par de paradas: hacen falta todos para poder saltarse una. */
   walks: Record<string, Record<string, number>>;
+  /** Rodeos del trazo en la lámina: `de>a`, o `*>a` para cualquier origen. */
+  mapVia?: Record<string, [number, number][]>;
   stops: TourStop[];
 }
 
-export type Route = { name: 'welcome' } | { name: 'plan' } | { name: 'stop'; id: string };
+export type Route = { name: 'welcome' } | { name: 'plan' } | { name: 'map' } | { name: 'stop'; id: string };
 
 export function parseRoute(hash: string, ids: readonly string[]): Route {
   const [name, id] = hash.replace(/^#\/?/, '').split('/');
   if (name === 'stop') return ids.includes(id) ? { name: 'stop', id } : { name: 'plan' };
-  return { name: name === 'plan' ? 'plan' : 'welcome' };
+  return { name: name === 'plan' || name === 'map' ? name : 'welcome' };
 }
 
 /** Español si es la primera lengua conocida del teléfono; si no, inglés. */
